@@ -7,7 +7,7 @@ import threading
 import winsound
 
 # ================= CONSTANTES Y CONFIGURACIÓN =================
-APP_VERSION = "3.0.1"
+APP_VERSION = "3.0.2"
 APP_NAME = "SteamScope"
 
 UPDATE_JSON_URL = "https://raw.githubusercontent.com/Patoma89/SteamScope/main/version.json"
@@ -15,6 +15,17 @@ GITHUB_API_RELEASES = "https://api.github.com/repos/Patoma89/SteamScope/releases
 FALLBACK_RELEASES_WEB = "https://github.com/Patoma89/SteamScope/releases"
 
 PATCH_NOTES = [
+    {
+        "version": "v3.0.2",
+        "fecha": "Diciembre 2026",
+        "cambios": [
+            "🔐 Auto-actualizador blindado con verificación criptográfica SHA-256 y elevación automática UAC ante WinError 740.",
+            "🧹 Poda automática de caché de portadas al iniciar (tope de 120 MB / 45 días) para evitar crecimiento indefinido en disco.",
+            "🛒 Nuevo botón 'Copiar Resumen' en 1 clic dentro del Changuito con totales USD, ARS Tarjeta, ARS Cripto, ahorro y presupuesto.",
+            "✨ Barra superior limpia con título 'SteamScope 3' e instalador profesional en Program Files con limpieza de versiones previas en AppData.",
+            "⚙️ Pipeline de integración continua (GitHub Actions) con validación automática de compilación Python, tests y sintaxis JS."
+        ]
+    },
     {
         "version": "v3.0.1",
         "fecha": "Noviembre 2026",

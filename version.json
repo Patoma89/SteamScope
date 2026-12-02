@@ -1,12 +1,12 @@
 {
-  "version": "v3.0.1",
-  "url": "https://github.com/Patoma89/SteamScope/releases/download/v3.0.1/SteamScope_v3.0.1_Setup.exe",
-  "sha256": "e03d9e1d70fcd221cf8e0aaf191b8fa3cda1d6319ba135c725370747de922063",
+  "version": "v3.0.2",
+  "url": "https://github.com/Patoma89/SteamScope/releases/download/v3.0.2/SteamScope_v3.0.2_Setup.exe",
+  "sha256": "d11d663ea9c8aed57f0be780b3e552c078cce1fb3433e601711074b065180ff4",
   "notas": [
-    "🎛️ Centro de Mando Bento en 3 columnas equilibradas sin huecos, Watchlist con miniaturas y Top 5 Más Jugados.",
-    "💵 Dólar unificado en 1 petición (DolarAPI + CriptoYa/Bluelytics), chip clickeable en HUD, Dólar MEP y 51% impuestos AR.",
-    "🖼️ Resolución automática con caché SQLite para portadas SHA-1 (Escape from Tarkov, Resident Evil Requiem, etc.).",
-    "🎁 Radar con catálogo en vivo de GOG (gratis y ofertas DRM-Free) y cambio de moneda reactivo en todas las pestañas.",
-    "🎰 Ruleta 1/3/5 juegos + Backlog en vivo, Dashboard con KPIs financieros e instalador blindado contra _PYI_*."
+    "🔐 Auto-actualizador blindado con verificación criptográfica SHA-256 y elevación automática UAC ante WinError 740.",
+    "🧹 Poda automática de caché de portadas al iniciar (tope de 120 MB / 45 días) para evitar crecimiento indefinido en disco.",
+    "🛒 Nuevo botón 'Copiar Resumen' en 1 clic dentro del Changuito con totales USD, ARS Tarjeta, ARS Cripto, ahorro y presupuesto.",
+    "✨ Barra superior limpia con título 'SteamScope 3' e instalador profesional en Program Files con limpieza de versiones previas en AppData.",
+    "⚙️ Pipeline de integración continua (GitHub Actions) con validación automática de compilación Python, tests y sintaxis JS."
   ]
 }
