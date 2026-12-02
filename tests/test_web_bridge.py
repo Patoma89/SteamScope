@@ -1,4 +1,5 @@
 import ast
+import hashlib
 import http.client
 import json
 import os
@@ -934,6 +935,110 @@ class TestWebBridge(unittest.TestCase):
         self.assertIn("UAC", prog["error"])
         self.assertEqual(len(quit_calls), 0)
         mock_runas.assert_called_once()
+
+    @patch("web_bridge.api.HTTP_SESSION.get")
+    def test_check_updates_extracts_sha256_from_json_and_github_digest(self, mock_get):
+        sha_sample = "a" * 64
+        mock_json_resp = MagicMock(status_code=200)
+        mock_json_resp.json.return_value = {
+            "version": "v99.0.0",
+            "url": "https://github.com/Patoma89/SteamScope/releases/download/v99.0.0/SteamScope_v99.0.0_Setup.exe",
+            "sha256": f"sha256:{sha_sample.upper()}",
+            "notas": ["Integridad SHA-256"],
+        }
+        mock_get.return_value = mock_json_resp
+        res_json = self.api.check_updates()
+        self.assertTrue(res_json["ok"])
+        self.assertEqual(res_json["sha256"], sha_sample)
+
+        sha_gh = "b" * 64
+        r_bad_json = MagicMock(status_code=500)
+        r_gh = MagicMock(status_code=200)
+        r_gh.json.return_value = {
+            "tag_name": "v99.1.0",
+            "html_url": "https://github.com/Patoma89/SteamScope/releases/tag/v99.1.0",
+            "body": "Release GH",
+            "assets": [
+                {
+                    "name": "SteamScope_v99.1.0_Setup.exe",
+                    "browser_download_url": "https://github.com/Patoma89/SteamScope/releases/download/v99.1.0/SteamScope_v99.1.0_Setup.exe",
+                    "digest": f"sha256:{sha_gh}",
+                }
+            ],
+        }
+        mock_get.side_effect = [r_bad_json, r_gh]
+        res_gh = self.api.check_updates()
+        self.assertTrue(res_gh["ok"])
+        self.assertEqual(res_gh["sha256"], sha_gh)
+
+    @patch("web_bridge.api.time.sleep")
+    @patch("web_bridge.api.subprocess.Popen")
+    @patch("web_bridge.api.HTTP_SESSION.get")
+    def test_download_and_install_update_validates_sha256_match_and_mismatch(
+        self, mock_get, mock_popen, _mock_sleep
+    ):
+        pe_bytes = b"MZ" + (b"\x01" * (1024 * 1024 + 64))
+        good_sha = hashlib.sha256(pe_bytes).hexdigest()
+        bad_sha = "0" * 64
+
+        api_fail = SteamScopeWebAPI(db=self.db, config=self.cfg, sfx=_SilentSFX())
+        mock_resp_bad = MagicMock(status_code=200)
+        mock_resp_bad.headers = {"content-length": str(len(pe_bytes))}
+        mock_resp_bad.iter_content.return_value = [pe_bytes]
+        mock_get.return_value = mock_resp_bad
+
+        api_fail._run_update_download(
+            "https://github.com/Patoma89/SteamScope/releases/download/v3.0.1/SteamScope_v3.0.1_Setup.exe",
+            expected_sha256=bad_sha,
+        )
+        prog_fail = api_fail.get_update_progress()
+        self.assertFalse(prog_fail["done"])
+        self.assertIn("SHA-256", prog_fail["error"])
+        mock_popen.assert_not_called()
+        part_file = os.path.join(tempfile.gettempdir(), "SteamScope_Update_Setup.exe.part")
+        self.assertFalse(os.path.exists(part_file))
+
+        quit_calls = []
+        api_ok = SteamScopeWebAPI(
+            db=self.db,
+            config=self.cfg,
+            sfx=_SilentSFX(),
+            on_quit=lambda: quit_calls.append(True),
+        )
+        mock_resp_ok = MagicMock(status_code=200)
+        mock_resp_ok.headers = {"content-length": str(len(pe_bytes))}
+        mock_resp_ok.iter_content.return_value = [pe_bytes]
+        mock_get.return_value = mock_resp_ok
+
+        api_ok._run_update_download(
+            "https://github.com/Patoma89/SteamScope/releases/download/v3.0.1/SteamScope_v3.0.1_Setup.exe",
+            expected_sha256=good_sha,
+        )
+        prog_ok = api_ok.get_update_progress()
+        self.assertTrue(prog_ok["done"])
+        self.assertEqual(prog_ok["error"], "")
+        self.assertEqual(len(quit_calls), 1)
+        mock_popen.assert_called_once()
+
+    def test_get_cart_share_text(self):
+        empty = self.api.get_cart_share_text()
+        self.assertFalse(empty["ok"])
+
+        self.api.toggle_cart_item({
+            "appid": "1091500",
+            "titulo": "Cyberpunk 2077",
+            "descuento": 65,
+            "precio_oferta_usd": 15.74,
+            "precio_normal_usd": 44.99,
+        })
+        self.api.set_cart_budget(30.0)
+        res = self.api.get_cart_share_text()
+        self.assertTrue(res["ok"])
+        self.assertIn("SteamScope 3", res["text"])
+        self.assertIn("Cyberpunk 2077 (-65%): $15.74 USD", res["text"])
+        self.assertIn("ARS Tarjeta", res["text"])
+        self.assertIn("ARS Cripto", res["text"])
+        self.assertIn("Presupuesto", res["text"])
 
 
 if __name__ == "__main__":

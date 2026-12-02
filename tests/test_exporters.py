@@ -1,9 +1,10 @@
 import os
 import csv
+import time
 import tempfile
 import unittest
 from core.exporters import escribir_csv
-from core.config import limpiar_cache_imagenes
+from core.config import limpiar_cache_imagenes, podar_cache_imagenes
 
 
 class TestExportersAndMaintenance(unittest.TestCase):
@@ -38,6 +39,33 @@ class TestExportersAndMaintenance(unittest.TestCase):
         self.assertIsInstance(mb, float)
         self.assertGreaterEqual(borrados, 0)
         self.assertGreaterEqual(mb, 0.0)
+
+    def test_podar_cache_imagenes_enforces_size_and_age_limits(self):
+        now = time.time()
+        cache_dir = os.path.join(self.tmp_dir.name, "cache_prune")
+        os.makedirs(cache_dir, exist_ok=True)
+
+        old_expired = os.path.join(cache_dir, "old_expired.jpg")
+        older_keep = os.path.join(cache_dir, "older_keep.jpg")
+        newest = os.path.join(cache_dir, "newest.jpg")
+
+        with open(old_expired, "wb") as f:
+            f.write(b"a" * (200 * 1024))
+        with open(older_keep, "wb") as f:
+            f.write(b"b" * (600 * 1024))
+        with open(newest, "wb") as f:
+            f.write(b"c" * (600 * 1024))
+
+        os.utime(old_expired, (now - 60 * 86400, now - 60 * 86400))
+        os.utime(older_keep, (now - 5 * 86400, now - 5 * 86400))
+        os.utime(newest, (now - 1 * 86400, now - 1 * 86400))
+
+        borrados, mb = podar_cache_imagenes(max_mb=0.8, max_age_days=45, cache_dir=cache_dir)
+        self.assertEqual(borrados, 2)
+        self.assertGreater(mb, 0.7)
+        self.assertFalse(os.path.exists(old_expired))
+        self.assertFalse(os.path.exists(older_keep))
+        self.assertTrue(os.path.exists(newest))
 
 
 if __name__ == "__main__":

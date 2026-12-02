@@ -1,6 +1,7 @@
 {
   "version": "v3.0.1",
   "url": "https://github.com/Patoma89/SteamScope/releases/download/v3.0.1/SteamScope_v3.0.1_Setup.exe",
+  "sha256": "e03d9e1d70fcd221cf8e0aaf191b8fa3cda1d6319ba135c725370747de922063",
   "notas": [
     "🎛️ Centro de Mando Bento en 3 columnas equilibradas sin huecos, Watchlist con miniaturas y Top 5 Más Jugados.",
     "💵 Dólar unificado en 1 petición (DolarAPI + CriptoYa/Bluelytics), chip clickeable en HUD, Dólar MEP y 51% impuestos AR.",

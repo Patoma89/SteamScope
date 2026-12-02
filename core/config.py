@@ -1,6 +1,7 @@
 import os
 import sys
 import json
+import time
 import shutil
 import threading
 import winsound
@@ -617,6 +618,60 @@ def limpiar_cache_imagenes():
         pass
     mb_liberados = round(bytes_liberados / (1024 * 1024), 2)
     return borrados, mb_liberados
+
+
+def podar_cache_imagenes(max_mb=120.0, max_age_days=45, cache_dir=None):
+    """Poda automáticamente archivos antiguos o excedentes en cache/ manteniendo un tope de disco."""
+    target_dir = cache_dir or os.path.join(obtener_ruta_appdata(), "cache")
+    if not os.path.isdir(target_dir):
+        return 0, 0.0
+
+    max_bytes = max(0, int(float(max_mb) * 1024 * 1024))
+    cutoff_ts = (time.time() - (float(max_age_days) * 86400.0)) if max_age_days and max_age_days > 0 else None
+
+    entries = []
+    try:
+        for fname in os.listdir(target_dir):
+            fpath = os.path.join(target_dir, fname)
+            try:
+                if os.path.isfile(fpath):
+                    st = os.stat(fpath)
+                    entries.append((fpath, st.st_size, st.st_mtime))
+            except OSError:
+                pass
+    except OSError:
+        return 0, 0.0
+
+    borrados = 0
+    bytes_liberados = 0
+    restantes = []
+
+    for fpath, sz, mtime in entries:
+        if cutoff_ts is not None and mtime < cutoff_ts:
+            try:
+                os.remove(fpath)
+                borrados += 1
+                bytes_liberados += sz
+                continue
+            except OSError:
+                pass
+        restantes.append((fpath, sz, mtime))
+
+    total_bytes = sum(it[1] for it in restantes)
+    if max_bytes >= 0 and total_bytes > max_bytes:
+        restantes.sort(key=lambda it: it[2])  # Más viejos primero
+        for fpath, sz, _mtime in restantes:
+            if total_bytes <= max_bytes:
+                break
+            try:
+                os.remove(fpath)
+                borrados += 1
+                bytes_liberados += sz
+                total_bytes -= sz
+            except OSError:
+                pass
+
+    return borrados, round(bytes_liberados / (1024 * 1024), 2)
 
 
 def obtener_ruta_recurso(nombre_archivo):

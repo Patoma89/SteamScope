@@ -3,6 +3,7 @@ Puente Backend JSON puro para SteamScope 3.0 NEXT (Edge WebView2 + pywebview).
 Consume exclusivamente la capa core/ sin importar Tkinter, CustomTkinter ni pywebview.
 """
 import ctypes
+import hashlib
 import os
 import subprocess
 import sys
@@ -59,6 +60,16 @@ def _normalize_moneda(moneda_raw: Any) -> str:
     if "ARS" in txt or "Tarjeta" in txt or "💳" in txt:
         return "ARS (Tarjeta)"
     return "USD"
+
+
+def _normalize_sha256(raw: Any) -> str:
+    """Normaliza un digest SHA-256 (acepta prefijo 'sha256:') devolviendo 64 chars hex o cadena vacía."""
+    txt = str(raw or "").strip().lower()
+    if txt.startswith("sha256:"):
+        txt = txt[7:].strip()
+    if len(txt) == 64 and all(ch in "0123456789abcdef" for ch in txt):
+        return txt
+    return ""
 
 
 class SteamScopeWebAPI(WebAPIDealsMixin, WebAPIFichaMixin, WebAPIAccountMixin, WebAPIToolsMixin):
@@ -410,6 +421,7 @@ class SteamScopeWebAPI(WebAPIDealsMixin, WebAPIFichaMixin, WebAPIAccountMixin, W
         last_error: Optional[str] = None
         latest_raw = ""
         download_url = ""
+        expected_sha256 = ""
         notas: List[str] = []
 
         try:
@@ -419,6 +431,7 @@ class SteamScopeWebAPI(WebAPIDealsMixin, WebAPIFichaMixin, WebAPIAccountMixin, W
                 if data.get("version"):
                     latest_raw = str(data.get("version"))
                     download_url = str(data.get("url") or FALLBACK_RELEASES_WEB)
+                    expected_sha256 = _normalize_sha256(data.get("sha256") or "")
                     raw_notas = data.get("notas") or data.get("changelog") or []
                     if isinstance(raw_notas, list):
                         notas = [str(n) for n in raw_notas if str(n).strip()]
@@ -440,18 +453,24 @@ class SteamScopeWebAPI(WebAPIDealsMixin, WebAPIFichaMixin, WebAPIAccountMixin, W
                     if tag:
                         latest_raw = tag
                         setup_url = None
+                        setup_sha = ""
                         exe_url = None
+                        exe_sha = ""
                         for asset in gh_data.get("assets", []) or []:
                             if not isinstance(asset, dict):
                                 continue
                             aname = str(asset.get("name") or "").lower()
                             if aname.endswith(".exe"):
+                                asset_sha = _normalize_sha256(asset.get("digest") or "")
                                 if "setup" in aname or "instalador" in aname:
                                     setup_url = asset.get("browser_download_url")
+                                    setup_sha = asset_sha
                                     break
                                 if not exe_url:
                                     exe_url = asset.get("browser_download_url")
+                                    exe_sha = asset_sha
                         download_url = str(setup_url or exe_url or gh_data.get("html_url") or FALLBACK_RELEASES_WEB)
+                        expected_sha256 = setup_sha if setup_url else exe_sha
                         body_txt = str(gh_data.get("body") or "")
                         notas = [ln.strip() for ln in body_txt.splitlines() if ln.strip()]
                     else:
@@ -478,6 +497,7 @@ class SteamScopeWebAPI(WebAPIDealsMixin, WebAPIFichaMixin, WebAPIAccountMixin, W
             "current_version": APP_VERSION,
             "latest_version": latest_clean,
             "url": download_url or FALLBACK_RELEASES_WEB,
+            "sha256": expected_sha256,
             "notas": notas,
             "fallback_url": FALLBACK_RELEASES_WEB,
         }
@@ -498,11 +518,16 @@ class SteamScopeWebAPI(WebAPIDealsMixin, WebAPIFichaMixin, WebAPIAccountMixin, W
             except Exception:
                 pass
 
-    def download_and_install_update(self, download_url: str) -> Dict[str, Any]:
-        """Descarga el Setup oficial en segundo plano, valida su firma PE y lanza la actualización silenciosa."""
+    def download_and_install_update(self, download_url: str, expected_sha256: str = "") -> Dict[str, Any]:
+        """Descarga el Setup oficial en segundo plano, valida su firma PE / SHA-256 y lanza la actualización silenciosa."""
         url = (download_url or "").strip()
         if not url.lower().startswith("https://") or not url.lower().endswith(".exe"):
             return {"ok": False, "error": "URL de instalador inválida (debe ser HTTPS y terminar en .exe)."}
+
+        raw_sha = str(expected_sha256 or "").strip()
+        clean_sha = _normalize_sha256(raw_sha)
+        if raw_sha and not clean_sha:
+            return {"ok": False, "error": "Hash SHA-256 esperado inválido."}
 
         with self._update_lock:
             if self._update_state.get("running"):
@@ -515,7 +540,7 @@ class SteamScopeWebAPI(WebAPIDealsMixin, WebAPIFichaMixin, WebAPIAccountMixin, W
                 "done": False,
             }
 
-        threading.Thread(target=self._run_update_download, args=(url,), daemon=True).start()
+        threading.Thread(target=self._run_update_download, args=(url, clean_sha), daemon=True).start()
         return {"ok": True, "started": True}
 
     def _shell_execute_runas(self, exe_path: str, params: str) -> int:
@@ -556,9 +581,10 @@ class SteamScopeWebAPI(WebAPIDealsMixin, WebAPIFichaMixin, WebAPIAccountMixin, W
                 return
             raise
 
-    def _run_update_download(self, url_exe: str) -> None:
+    def _run_update_download(self, url_exe: str, expected_sha256: str = "") -> None:
         destino = os.path.join(tempfile.gettempdir(), "SteamScope_Update_Setup.exe")
         part_path = f"{destino}.part"
+        clean_sha = _normalize_sha256(expected_sha256)
         try:
             r = HTTP_SESSION.get(url_exe, stream=True, timeout=20)
             if r.status_code != 200:
@@ -566,11 +592,13 @@ class SteamScopeWebAPI(WebAPIDealsMixin, WebAPIFichaMixin, WebAPIAccountMixin, W
 
             total_len = int(r.headers.get("content-length", 0) or 0)
             descargado = 0
+            hasher = hashlib.sha256()
             with open(part_path, "wb") as f:
                 for chunk in r.iter_content(chunk_size=65536):
                     if not chunk:
                         continue
                     f.write(chunk)
+                    hasher.update(chunk)
                     descargado += len(chunk)
                     if total_len > 0:
                         pct = round(min(99.0, (descargado / total_len) * 100.0), 1)
@@ -592,6 +620,14 @@ class SteamScopeWebAPI(WebAPIDealsMixin, WebAPIFichaMixin, WebAPIAccountMixin, W
                     except OSError:
                         pass
                     raise RuntimeError("El archivo descargado no es un ejecutable válido de Windows.")
+
+            if clean_sha and hasher.hexdigest().lower() != clean_sha:
+                try:
+                    if os.path.exists(part_path):
+                        os.remove(part_path)
+                except OSError:
+                    pass
+                raise RuntimeError("La verificación de integridad SHA-256 del instalador falló. Descarga cancelada por seguridad.")
 
             os.replace(part_path, destino)
 
@@ -616,6 +652,36 @@ class SteamScopeWebAPI(WebAPIDealsMixin, WebAPIFichaMixin, WebAPIAccountMixin, W
             except OSError:
                 pass
             self._set_update_state(running=False, done=False, error=str(exc), status="Error al actualizar")
+
+    def get_cart_share_text(self) -> Dict[str, Any]:
+        """Genera un resumen legible del changuito actual listo para compartir por chat o Discord."""
+        cart = self.get_cart()
+        items = cart.get("items") or []
+        if not items:
+            return {"ok": False, "error": "Tu changuito está vacío."}
+
+        s = cart.get("summary") or {}
+        lines = [f"🛒 Mi Changuito en SteamScope 3 ({len(items)} juego{'s' if len(items) != 1 else ''}):"]
+        for it in items:
+            titulo = str(it.get("titulo") or f"App {it.get('appid', '')}").strip()
+            desc = int(it.get("descuento", 0) or 0)
+            precio = float(it.get("precio_oferta_usd", 0.0) or 0.0)
+            desc_tag = f" (-{desc}%)" if desc > 0 else ""
+            lines.append(f"• {titulo}{desc_tag}: ${precio:.2f} USD")
+
+        lines.append("")
+        lines.append(f"💵 Total USD: ${float(s.get('total_usd', 0.0)):.2f} USD")
+        lines.append(f"💳 ARS Tarjeta: ${int(s.get('total_ars_tarjeta', 0)):,} ARS".replace(",", "."))
+        lines.append(f"🪙 ARS Cripto: ${int(s.get('total_ars_cripto', 0)):,} ARS".replace(",", "."))
+        lines.append(
+            f"🎉 Ahorro: ${float(s.get('ahorro_usd', 0.0)):.2f} USD ({int(s.get('ahorro_pct', 0))}% OFF)"
+        )
+        budget_usd = float(s.get("budget_usd", 0.0) or 0.0)
+        if budget_usd > 0:
+            lines.append(
+                f"🎯 Presupuesto: {s.get('budget_pct', 0.0)}% de ${budget_usd:.2f} USD"
+            )
+        return {"ok": True, "text": "\n".join(lines)}
 
     def open_external_url(self, url: str) -> Dict[str, Any]:
         """Abre un enlace externo validando esquema seguro."""

@@ -1,0 +1,46 @@
+name: SteamScope CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Compile Python modules
+        shell: pwsh
+        run: |
+          $files = @("SteamScope.py", "SteamScope_v3.py") + (Get-ChildItem core\*.py, web_bridge\*.py, ui\*.py, tests\*.py | ForEach-Object { $_.FullName })
+          python -m py_compile $files
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Check WebUI JavaScript syntax
+        shell: pwsh
+        run: |
+          Get-ChildItem web_ui\*.js | ForEach-Object {
+            node --check $_.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }

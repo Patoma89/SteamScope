@@ -472,9 +472,12 @@ function renderCartModal(res) {
       `).join("") : `<div class="empty-state">Tu changuito está vacío. Sumá juegos desde el Explorador de Ofertas.</div>`}
     </div>
 
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
       <button type="button" class="btn-danger" id="btn-clear-cart" ${items.length ? "" : "disabled"}>🗑 Vaciar Changuito</button>
-      <button type="button" class="btn-primary-accent" id="btn-cart-done">Listo</button>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button type="button" class="btn-ghost" id="btn-share-cart" ${items.length ? "" : "disabled"}>📋 Copiar Resumen</button>
+        <button type="button" class="btn-primary-accent" id="btn-cart-done">Listo</button>
+      </div>
     </div>
   `;
 
@@ -496,6 +499,27 @@ function renderCartModal(res) {
       if (state.activeTab === "deals" && window.DealsView) window.DealsView.refresh();
       showToast("🗑 Changuito vaciado");
     }
+  });
+
+  document.getElementById("btn-share-cart")?.addEventListener("click", async () => {
+    const shareRes = await window.pywebview.api.get_cart_share_text();
+    if (!shareRes?.ok || !shareRes.text) {
+      showToast(`⚠️ ${shareRes?.error || "No se pudo copiar el resumen."}`);
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(shareRes.text);
+    } catch (_) {
+      const ta = document.createElement("textarea");
+      ta.value = shareRes.text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    showToast("📋 Resumen del changuito copiado");
   });
 
   document.getElementById("btn-cart-done")?.addEventListener("click", () => closeModal("modal-cart"));
@@ -623,7 +647,7 @@ async function openUpdateModal() {
       btn.textContent = "⏳ Descargando...";
       if (wrap) wrap.style.display = "flex";
 
-      const startRes = await window.pywebview.api.download_and_install_update(res.url);
+      const startRes = await window.pywebview.api.download_and_install_update(res.url, res.sha256 || "");
       if (!startRes?.ok) {
         if (txt) txt.textContent = `⚠️ ${startRes?.error || "No se pudo iniciar la descarga."}`;
         btn.disabled = false;

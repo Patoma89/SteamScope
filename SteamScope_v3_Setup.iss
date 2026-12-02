@@ -4,7 +4,9 @@
 ; =======================================================
 
 #define MyAppName "SteamScope"
-#define MyAppVersion "3.0.1"
+#ifndef MyAppVersion
+  #define MyAppVersion "3.0.1"
+#endif
 #define MyAppPublisher "Patoma89"
 #define MyAppURL "https://github.com/Patoma89/SteamScope"
 #define MyAppExeName "SteamScope.exe"

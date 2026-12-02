@@ -8,6 +8,7 @@ de core/ y la base SQLite sin riesgo de regresión.
 import logging
 import os
 import sys
+import threading
 import traceback
 from typing import Callable, Optional
 
@@ -15,7 +16,7 @@ current_dir = os.path.dirname(os.path.abspath(__file__))
 if current_dir not in sys.path:
     sys.path.insert(0, current_dir)
 
-from core.config import APP_NAME, APP_VERSION, obtener_ruta_appdata
+from core.config import APP_NAME, APP_VERSION, obtener_ruta_appdata, podar_cache_imagenes
 from core.database import DatabaseManager
 from core.gamepad import GamepadManager
 from core.pricing import notificar_windows
@@ -65,6 +66,11 @@ def _run_app() -> int:
     if not os.path.isdir(web_ui_dir):
         raise FileNotFoundError(f"No se encontró el directorio web_ui en: {web_ui_dir}")
     cache_dir = os.path.join(obtener_ruta_appdata(), "cache")
+    threading.Thread(
+        target=podar_cache_imagenes,
+        kwargs={"max_mb": 120.0, "max_age_days": 45, "cache_dir": cache_dir},
+        daemon=True,
+    ).start()
     httpd, url = start_local_server(web_ui_dir, cache_dir=cache_dir)
 
     window_holder: list[Optional[webview.Window]] = [None]
@@ -100,7 +106,7 @@ def _run_app() -> int:
     )
 
     window = webview.create_window(
-        title=f"⚡ SteamScope 3.0 NEXT (v{APP_VERSION}) | by Patoma89",
+        title="⚡ SteamScope 3 | by Patoma89",
         url=url,
         js_api=api,
         width=1440,
