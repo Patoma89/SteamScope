@@ -7,7 +7,7 @@ import threading
 import winsound
 
 # ================= CONSTANTES Y CONFIGURACIÓN =================
-APP_VERSION = "3.0.2"
+APP_VERSION = "3.0.3"
 APP_NAME = "SteamScope"
 
 UPDATE_JSON_URL = "https://raw.githubusercontent.com/Patoma89/SteamScope/main/version.json"
@@ -15,6 +15,16 @@ GITHUB_API_RELEASES = "https://api.github.com/repos/Patoma89/SteamScope/releases
 FALLBACK_RELEASES_WEB = "https://github.com/Patoma89/SteamScope/releases"
 
 PATCH_NOTES = [
+    {
+        "version": "v3.0.3",
+        "fecha": "Diciembre 2026",
+        "cambios": [
+            "🔍 Buscador y escaneo de ofertas corregidos: ahora envían filtros nativos a CheapShark (calidad Steam, precio mín/máx con margen AR y sortBy dinámico) para no devolver 0 resultados al filtrar por puntaje o rangos de precio.",
+            "⭐ Enriquecimiento paralelo por SteamSpy al buscar por nombre o filtrar por categoría/modalidad, resolviendo reseñas reales, tags y modalidad en caché SQLite.",
+            "🤝 Compatibilidad bilingüe ES/EN en filtros de modalidad (Cooperativo Online, Cooperativo Local, Multijugador PvP y Single-Player).",
+            "⚡ Re-escaneo automático al cambiar filtros sin coincidencias locales, soporte Enter en Precio Máx (USD) y botón rápido en vista vacía."
+        ]
+    },
     {
         "version": "v3.0.2",
         "fecha": "Diciembre 2026",

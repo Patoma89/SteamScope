@@ -3,6 +3,8 @@ Mixin de Ofertas, Búsqueda, Filtros, Changuito y Acciones de Catálogo para Ste
 Python puro consumiendo exclusivamente core/ (sin Tkinter/CustomTkinter/pywebview).
 """
 import math
+import re
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Optional
 
 from core.api_client import HTTP_SESSION
@@ -14,7 +16,12 @@ from core.config import (
     RANGOS_DESCUENTO,
     RANGOS_PRECIO,
 )
-from core.filters import filtrar_ofertas_en_memoria, normalizar_texto
+from core.filters import (
+    coincide_categoria_steam,
+    coincide_modalidad,
+    filtrar_ofertas_en_memoria,
+    normalizar_texto,
+)
 from core.pricing import (
     SORT_STRATEGIES,
     detectar_suscripcion,
@@ -109,6 +116,7 @@ class WebAPIDealsMixin:
     def search_or_scan_deals(self, params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """Ejecuta búsqueda directa en Steam storesearch o escaneo de rebajas en CheapShark + AR."""
         p = dict(params or {})
+        flt = self._parse_deal_filters(p)
         query = str(p.get("query", "") or "").strip()
         limite = int(p.get("limite", 100) or 100)
         limite = max(25, min(300, limite))
@@ -142,6 +150,7 @@ class WebAPIDealsMixin:
 
             appids = [str(it.get("id")) for it in items_raw if it.get("id")]
             mapa_precios_ar = self.api_client.obtener_precios_argentina_lote(appids) if appids else {}
+            spy_map = self._enrich_steamspy_batch(appids[:25]) if appids else {}
             pares_hist = {}
             for aid in appids:
                 if aid in mapa_precios_ar and mapa_precios_ar[aid]["oferta"] > 0:
@@ -167,6 +176,7 @@ class WebAPIDealsMixin:
                 es_atl = bool(res_atl.get(aid, False))
                 if es_atl:
                     hubo_atl = True
+                rating_val = spy_map.get(aid, {}).get("rating") or "N/A"
                 procesados.append(
                     self._build_deal_item(
                         appid=aid,
@@ -175,27 +185,46 @@ class WebAPIDealsMixin:
                         sale_price=sale,
                         normal_price=norm,
                         discount_pct=desc,
-                        rating="N/A",
+                        rating=rating_val,
                         es_atl=es_atl,
                     )
                 )
         else:
             mode = "scan"
             vistos = set()
-            max_pages = min(8, max(2, math.ceil(limite / 45) + 1))
+            max_pages = 10 if flt["filters_active"] else min(8, max(2, math.ceil(limite / 45) + 1))
+
+            sort_cs = "Deal Rating"
+            if flt["max_desc"] <= 50 or flt["p_min"] >= 15.0:
+                sort_cs = "Metacritic"
+            elif flt["min_desc"] >= 75:
+                sort_cs = "Savings"
+            elif flt["sort_by"] == "Menor Precio":
+                sort_cs = "Price"
+
             for page_num in range(max_pages):
                 if len(procesados) >= limite:
                     break
+                cs_params: Dict[str, str] = {
+                    "storeID": "1",
+                    "onSale": "1",
+                    "pageSize": "60",
+                    "pageNumber": str(page_num),
+                    "sortBy": sort_cs,
+                }
+                if flt["min_rating"] > 0:
+                    cs_params["steamRating"] = str(int(flt["min_rating"]))
+                if flt["p_min"] > 0.0:
+                    cs_params["lowerPrice"] = str(int(flt["p_min"]))
+                if flt["p_max"] == 0.0:
+                    cs_params["upperPrice"] = "0"
+                elif 0.0 < flt["p_max"] < 50.0:
+                    cs_params["upperPrice"] = str(min(50, int(math.ceil(max(flt["p_max"] * 2.0, flt["p_max"] + 8.0)))))
+
                 try:
                     resp = HTTP_SESSION.get(
                         "https://www.cheapshark.com/api/1.0/deals",
-                        params={
-                            "storeID": "1",
-                            "onSale": "1",
-                            "pageSize": "60",
-                            "pageNumber": str(page_num),
-                            "sortBy": "Deal Rating",
-                        },
+                        params=cs_params,
                         timeout=10,
                     )
                     if resp.status_code != 200:
@@ -214,6 +243,14 @@ class WebAPIDealsMixin:
                     if not aid or aid in vistos or aid in blacklist or aid in juegos_propios:
                         continue
                     vistos.add(aid)
+                    if flt["min_rating"] > 0:
+                        r_raw = str(d.get("steamRatingPercent", "0") or "0").replace("%", "").strip()
+                        try:
+                            r_val = float(r_raw)
+                        except ValueError:
+                            r_val = 0.0
+                        if r_val < flt["min_rating"]:
+                            continue
                     candidatos.append(d)
 
                 ids_lote = [str(c.get("steamAppID")) for c in candidatos]
@@ -222,8 +259,6 @@ class WebAPIDealsMixin:
                 lote_items = []
 
                 for d in candidatos:
-                    if len(procesados) + len(lote_items) >= limite:
-                        break
                     aid = str(d.get("steamAppID"))
                     if aid in mapa_precios_ar:
                         norm = mapa_precios_ar[aid]["normal"]
@@ -234,26 +269,48 @@ class WebAPIDealsMixin:
                         sale = float(d.get("salePrice", 0) or 0)
                         desc = int(round(float(d.get("savings", 0) or 0)))
 
+                    if desc < flt["min_desc"] or desc > flt["max_desc"]:
+                        continue
+                    if sale < flt["p_min"] or sale > flt["p_max"]:
+                        continue
+
                     pares_hist[aid] = (sale, desc, norm)
                     lote_items.append((d, aid, norm, sale, desc))
 
+                if (flt["cat_activa"] or flt["mod_activa"]) and lote_items:
+                    missing_meta_ids = [
+                        aid for _d, aid, _norm, _sale, _desc in lote_items
+                        if not self.db.get_game_meta(aid)
+                    ]
+                    if missing_meta_ids:
+                        self._enrich_steamspy_batch(missing_meta_ids)
+
                 res_atl = self.db.update_historical_min_batch(pares_hist) if pares_hist else {}
                 for d, aid, norm, sale, desc in lote_items:
+                    if len(procesados) >= limite:
+                        break
                     es_atl = bool(res_atl.get(aid, False))
+                    built = self._build_deal_item(
+                        appid=aid,
+                        titulo=d.get("title", f"App {aid}"),
+                        thumb_url=d.get("thumb", ""),
+                        sale_price=sale,
+                        normal_price=norm,
+                        discount_pct=desc,
+                        rating=d.get("steamRatingPercent", "0"),
+                        es_atl=es_atl,
+                    )
+                    if flt["cat_activa"] and not coincide_categoria_steam(
+                        built.get("genero", ""), flt["cat_padre"], flt["subcat"]
+                    ):
+                        continue
+                    if flt["mod_activa"] and not coincide_modalidad(
+                        flt["req_modo"], built.get("modalidad", ""), built.get("genero", "")
+                    ):
+                        continue
                     if es_atl:
                         hubo_atl = True
-                    procesados.append(
-                        self._build_deal_item(
-                            appid=aid,
-                            titulo=d.get("title", f"App {aid}"),
-                            thumb_url=d.get("thumb", ""),
-                            sale_price=sale,
-                            normal_price=norm,
-                            discount_pct=desc,
-                            rating=d.get("steamRatingPercent", "0"),
-                            es_atl=es_atl,
-                        )
-                    )
+                    procesados.append(built)
 
         self._deals_data = procesados
         if hubo_atl:
@@ -266,21 +323,19 @@ class WebAPIDealsMixin:
         page_res["recientes"] = recientes
         return page_res
 
-    def query_deals(self, params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        """Filtra, ordena y pagina las ofertas cargadas en memoria en microsegundos."""
-        p = dict(params or {})
-        base = list(self._deals_data)
-
+    def _parse_deal_filters(self, p: Dict[str, Any]) -> Dict[str, Any]:
+        """Normaliza los criterios de filtrado y rangos numéricos de ofertas."""
         desc_key = str(p.get("descuento", "Cualquier Descuento") or "Cualquier Descuento")
         min_desc, max_desc = RANGOS_DESCUENTO.get(desc_key, (1, 100))
         if p.get("include_full_price") or str(p.get("query", "")).strip():
             if desc_key == "Cualquier Descuento":
                 min_desc = 0
 
-        precio_max_raw = str(p.get("precio_max_usd", "") or "").strip().replace(",", ".")
-        if precio_max_raw:
+        raw_precio = str(p.get("precio_max_usd", "") or "").strip()
+        cleaned_precio = re.sub(r"[^0-9.,]", "", raw_precio).replace(",", ".")
+        if cleaned_precio:
             try:
-                p_min, p_max = 0.0, float(precio_max_raw)
+                p_min, p_max = 0.0, max(0.0, float(cleaned_precio))
             except ValueError:
                 p_min, p_max = RANGOS_PRECIO.get(p.get("precio_rango", "Cualquier Precio"), (0.0, 999.0))
         else:
@@ -292,19 +347,123 @@ class WebAPIDealsMixin:
         req_modo = MODALIDADES.get(mod_key, "")
         cat_padre = str(p.get("cat_padre", "Todas las Categorías") or "Todas las Categorías")
         subcat = str(p.get("subcat", "Todas las subcategorías") or "Todas las subcategorías")
+        cat_activa = cat_padre not in ("Todas las Categorías", "Todas", "")
+        mod_activa = bool(req_modo and req_modo.strip())
+        sort_by = str(p.get("sort_by", "Mayor Descuento") or "Mayor Descuento")
         texto_local = str(p.get("local_filter", "") or "")
+        filters_active = any([
+            min_rating > 0,
+            p_min > 0.0,
+            p_max < 999.0,
+            desc_key != "Cualquier Descuento",
+            cat_activa,
+            mod_activa,
+        ])
+        return {
+            "desc_key": desc_key,
+            "min_desc": min_desc,
+            "max_desc": max_desc,
+            "p_min": p_min,
+            "p_max": p_max,
+            "min_rating": min_rating,
+            "req_modo": req_modo,
+            "cat_padre": cat_padre,
+            "subcat": subcat,
+            "cat_activa": cat_activa,
+            "mod_activa": mod_activa,
+            "sort_by": sort_by,
+            "texto_local": texto_local,
+            "filters_active": filters_active,
+        }
+
+    def _fetch_steamspy_single(self, appid: str) -> Optional[Dict[str, Any]]:
+        """Consulta SteamSpy para resolver puntaje de reseñas, modalidad y tags reales."""
+        try:
+            r = HTTP_SESSION.get(f"https://steamspy.com/api.php?request=appdetails&appid={appid}", timeout=3.5)
+            if r.status_code != 200:
+                return None
+            s_data = r.json()
+            if not isinstance(s_data, dict) or not any(k in s_data for k in ("positive", "negative", "genre", "tags")):
+                return None
+
+            generos_spy = str(s_data.get("genre") or "")
+            tags_raw = s_data.get("tags")
+            tags_spy = list(tags_raw.keys()) if isinstance(tags_raw, dict) else []
+            todos_los_tags = [g.strip() for g in generos_spy.split(",") if g.strip()] + tags_spy
+            todos_str = ", ".join(todos_los_tags)
+            t_low = todos_str.lower()
+
+            is_sp = 1
+            is_mp = 0
+            if any(m in t_low for m in ("multiplayer", "multi-player", "co-op", "online pvp", "pvp", "split screen")):
+                is_mp = 1
+                if "pvp" in t_low or "competitive" in t_low:
+                    mod_txt = "Multijugador PvP"
+                elif "online co-op" in t_low:
+                    mod_txt = "Cooperativo Online"
+                elif "local co-op" in t_low or "split screen" in t_low:
+                    mod_txt = "Cooperativo Local"
+                elif "co-op" in t_low:
+                    mod_txt = "Cooperativo Online"
+                else:
+                    mod_txt = "Multiplayer"
+            else:
+                mod_txt = "Single-Player"
+
+            gen_txt = ", ".join(todos_los_tags[:2]) if todos_los_tags else "Steam"
+            pos = int(s_data.get("positive", 0) or 0)
+            neg = int(s_data.get("negative", 0) or 0)
+            rating = str(round((pos / (pos + neg)) * 100)) if (pos + neg) > 0 else "N/A"
+            return {
+                "appid": str(appid),
+                "rating": rating,
+                "mod_txt": mod_txt,
+                "gen_txt": gen_txt,
+                "is_sp": is_sp,
+                "is_mp": is_mp,
+                "todos_str": todos_str,
+            }
+        except Exception:
+            return None
+
+    def _enrich_steamspy_batch(self, appids: List[str]) -> Dict[str, Dict[str, Any]]:
+        """Enriquece un lote de AppIDs en paralelo vía SteamSpy y persiste su metadata en SQLite."""
+        unique_ids = list(dict.fromkeys(str(aid).strip() for aid in appids if str(aid or "").strip()))
+        if not unique_ids:
+            return {}
+
+        out: Dict[str, Dict[str, Any]] = {}
+        with ThreadPoolExecutor(max_workers=6) as executor:
+            for item in executor.map(self._fetch_steamspy_single, unique_ids):
+                if item:
+                    self.db.save_game_meta(
+                        item["appid"],
+                        item["mod_txt"],
+                        item["gen_txt"],
+                        item["is_sp"],
+                        item["is_mp"],
+                        item["todos_str"],
+                    )
+                    out[item["appid"]] = item
+        return out
+
+    def query_deals(self, params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """Filtra, ordena y pagina las ofertas cargadas en memoria en microsegundos."""
+        p = dict(params or {})
+        base = list(self._deals_data)
+        flt = self._parse_deal_filters(p)
 
         filtradas_base = filtrar_ofertas_en_memoria(
             base,
-            texto_busqueda=texto_local,
-            categoria_padre=cat_padre,
-            subcategoria=subcat,
-            min_desc=min_desc,
-            max_desc=max_desc,
-            p_min=p_min,
-            p_max=p_max,
-            min_rating=min_rating,
-            modalidad=req_modo,
+            texto_busqueda=flt["texto_local"],
+            categoria_padre=flt["cat_padre"],
+            subcategoria=flt["subcat"],
+            min_desc=flt["min_desc"],
+            max_desc=flt["max_desc"],
+            p_min=flt["p_min"],
+            p_max=flt["p_max"],
+            min_rating=flt["min_rating"],
+            modalidad=flt["req_modo"],
         )
 
         # KPIs calculados antes del filtro KPI activo

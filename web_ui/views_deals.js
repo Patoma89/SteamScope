@@ -19,6 +19,7 @@
     kpiFilter: "all",
     scanning: false,
     localTimer: null,
+    lastScannedKey: "",
     params: {
       query: "",
       descuento: "Cualquier Descuento",
@@ -232,6 +233,13 @@
       }, 220);
     });
 
+    document.getElementById("f-precio-max")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        clearTimeout(dealsState.localTimer);
+        scanOrSearch();
+      }
+    });
+
     document.getElementById("deals-local-filter")?.addEventListener("input", () => {
       clearTimeout(dealsState.localTimer);
       dealsState.localTimer = setTimeout(() => {
@@ -310,6 +318,14 @@
     dealsState.params.local_filter = val("deals-local-filter");
   }
 
+  function _backendFilterKey() {
+    const p = dealsState.params;
+    return [
+      p.query, p.descuento, p.precio_rango, p.precio_max_usd,
+      p.calidad, p.cat_padre, p.subcat, p.modalidad, p.limite,
+    ].join("|");
+  }
+
   function _renderEmptyPrompt() {
     const area = document.getElementById("deals-results-area");
     if (!area) return;
@@ -333,6 +349,7 @@
   async function scanOrSearch() {
     if (dealsState.scanning) return;
     _syncParamsFromDOM();
+    dealsState.lastScannedKey = _backendFilterKey();
     dealsState.scanning = true;
     dealsState.kpiFilter = "all";
     dealsState.page = 1;
@@ -388,7 +405,19 @@
       kpi_filter: dealsState.kpiFilter,
       page: dealsState.page,
     });
-    if (res?.ok) _applyQueryResult(res);
+    if (res?.ok) {
+      if (
+        res.total_filtered === 0 &&
+        !dealsState.scanning &&
+        !dealsState.params.local_filter &&
+        dealsState.kpiFilter === "all" &&
+        _backendFilterKey() !== dealsState.lastScannedKey
+      ) {
+        await scanOrSearch();
+        return;
+      }
+      _applyQueryResult(res);
+    }
   }
 
   function _applyQueryResult(res) {
@@ -397,7 +426,7 @@
     dealsState.page = res.page || 1;
     dealsState.totalPages = res.total_pages || 1;
     dealsState.totalFiltered = res.total_filtered || 0;
-    dealsState.totalRaw = res.total_raw || dealsState.totalRaw;
+    dealsState.totalRaw = (res.total_raw !== undefined) ? res.total_raw : dealsState.totalRaw;
 
     const status = document.getElementById("deals-status-line");
     if (status) {
@@ -445,7 +474,13 @@
     const area = document.getElementById("deals-results-area");
     if (!area) return;
     if (!dealsState.items.length) {
-      area.innerHTML = `<div class="glass-card empty-state">Ningún juego coincide con los filtros actuales. Probá relajar algún criterio.</div>`;
+      area.innerHTML = `
+        <div class="glass-card empty-state" style="display:flex;flex-direction:column;gap:12px;align-items:center">
+          <div>Ningún juego cargado coincide con los filtros actuales.</div>
+          <button type="button" class="btn-primary-accent" id="btn-empty-rescan">🔄 Re-escanear con estos filtros</button>
+        </div>
+      `;
+      document.getElementById("btn-empty-rescan")?.addEventListener("click", scanOrSearch);
       return;
     }
     const esc = ui().escapeHtml;
@@ -473,7 +508,7 @@
                 </div>
                 <div class="deal-title" title="${esc(it.titulo)}">${esc(it.titulo)}</div>
                 <div class="deal-sub">
-                  ${esc(it.modalidad)} · ⭐ ${esc(it.rating)}% · ${esc(it.termometro?.label || "")}
+                  ${esc(it.modalidad)} · ${Number(it.rating) > 0 ? `⭐ ${esc(it.rating)}%` : "⭐ Sin reseñas"} · ${esc(it.termometro?.label || "")}
                 </div>
               </div>
               <div class="deal-right">

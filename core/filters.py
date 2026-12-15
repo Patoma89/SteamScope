@@ -84,6 +84,30 @@ def coincide_busqueda_texto(query: str, titulo: str, tags_texto: str = "") -> bo
     return all(termino in contenido_total for termino in terminos)
 
 
+def coincide_modalidad(modalidad_req: str, modalidad_item: str, tags_item: str = "") -> bool:
+    """Evalúa coincidencia de modalidad soportando alias en español e inglés."""
+    req = normalizar_texto(modalidad_req)
+    if not req:
+        return True
+
+    haystack = normalizar_texto(f"{modalidad_item} {tags_item}")
+    if req in ("single player", "singleplayer", "un jugador"):
+        return any(k in haystack for k in ("single player", "singleplayer", "un jugador"))
+    if req in ("online co op", "cooperativo online", "online coop"):
+        return any(
+            k in haystack
+            for k in ("online co op", "cooperativo online", "online coop")
+        ) or ("co op" in haystack and "local co op" not in haystack and "cooperativo local" not in haystack)
+    if req in ("local co op", "cooperativo local", "local coop"):
+        return any(
+            k in haystack
+            for k in ("local co op", "cooperativo local", "split screen", "pantalla dividida", "shared split screen")
+        )
+    if req in ("pvp", "multijugador pvp"):
+        return any(k in haystack for k in ("pvp", "competitive", "multijugador pvp", "online pvp"))
+    return req in haystack
+
+
 def filtrar_ofertas_en_memoria(
     ofertas: list,
     texto_busqueda: str = "",
@@ -140,13 +164,12 @@ def filtrar_ofertas_en_memoria(
                 continue
 
         # 6. Filtro de Modalidad (Single-player, Co-op, etc.)
+        tags_item = str(item.get("genero", "") or "")
         if mod_activa:
-            mod_item = str(item.get("modalidad", "")).lower()
-            if modalidad.lower() not in mod_item:
+            if not coincide_modalidad(modalidad, str(item.get("modalidad", "") or ""), tags_item):
                 continue
 
         # 7. Filtro de Búsqueda de Texto (Título y Tags)
-        tags_item = str(item.get("genero", "") or "")
         if q_activo:
             titulo = str(item.get("titulo", "") or "")
             if not coincide_busqueda_texto(texto_busqueda, titulo, tags_item):

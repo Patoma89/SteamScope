@@ -4,6 +4,7 @@ from core.filters import (
     obtener_subcategorias_para,
     coincide_categoria_steam,
     coincide_busqueda_texto,
+    coincide_modalidad,
     filtrar_ofertas_en_memoria,
 )
 
@@ -180,6 +181,22 @@ class TestFilters(unittest.TestCase):
         # Cálculo de ahorro
         ahorro_usd = sum(max(0.0, itm.get("precio_normal_usd", 0) - itm.get("precio_oferta_usd", 0)) for itm in items)
         self.assertAlmostEqual(ahorro_usd, 24.99, places=2)
+
+    def test_coincide_modalidad_es_en_aliases(self):
+        self.assertTrue(coincide_modalidad("Online Co-op", "Cooperativo Online", "Action"))
+        self.assertTrue(coincide_modalidad("Online Co-op", "Multiplayer", "Action, Co-op, Online Co-op"))
+        self.assertFalse(coincide_modalidad("Online Co-op", "Cooperativo Local", "Local Co-op"))
+        self.assertTrue(coincide_modalidad("Local Co-op", "Cooperativo Local", "Action"))
+        self.assertTrue(coincide_modalidad("Local Co-op", "Multiplayer", "Split Screen"))
+        self.assertTrue(coincide_modalidad("PvP", "Multijugador PvP", "Shooter"))
+        self.assertTrue(coincide_modalidad("Single-player", "Single-Player", "RPG"))
+
+        ofertas = [
+            {"appid": "1", "titulo": "It Takes Two", "modalidad": "Cooperativo Online", "genero": "Adventure, Co-op", "precio_oferta_usd": 9.99, "descuento": 75, "rating": "95"},
+            {"appid": "2", "titulo": "Hollow Knight", "modalidad": "Single-Player", "genero": "Metroidvania", "precio_oferta_usd": 7.49, "descuento": 50, "rating": "97"},
+        ]
+        res = filtrar_ofertas_en_memoria(ofertas, modalidad="Online Co-op")
+        self.assertEqual([x["appid"] for x in res], ["1"])
 
 
 if __name__ == "__main__":

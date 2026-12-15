@@ -191,7 +191,7 @@ class TestWebBridge(unittest.TestCase):
         with open(version_json_path, "r", encoding="utf-8") as f:
             data = json.load(f)
 
-        self.assertEqual(APP_VERSION, "3.0.2")
+        self.assertEqual(APP_VERSION, "3.0.3")
         self.assertEqual(data["version"].lstrip("vV"), APP_VERSION)
         self.assertEqual(PATCH_NOTES[0]["version"], f"v{APP_VERSION}")
         self.assertEqual(self.api.get_bootstrap()["version"], APP_VERSION)
@@ -1039,6 +1039,131 @@ class TestWebBridge(unittest.TestCase):
         self.assertIn("ARS Tarjeta", res["text"])
         self.assertIn("ARS Cripto", res["text"])
         self.assertIn("Presupuesto", res["text"])
+
+    @patch("web_bridge.api_deals.HTTP_SESSION.get")
+    def test_scan_deals_sends_cheapshark_filter_params_and_parses_dirty_price(self, mock_get):
+        page0 = MagicMock(status_code=200)
+        page0.json.return_value = [
+            {"steamAppID": "10", "title": "Good Affordable", "normalPrice": "15.00", "salePrice": "12.00", "savings": "20", "steamRatingPercent": "93"},
+            {"steamAppID": "20", "title": "Too Expensive", "normalPrice": "25.00", "salePrice": "20.00", "savings": "20", "steamRatingPercent": "95"},
+            {"steamAppID": "30", "title": "Low Rating", "normalPrice": "10.00", "salePrice": "8.00", "savings": "20", "steamRatingPercent": "70"},
+        ]
+        mock_get.return_value = page0
+
+        with patch.object(
+            self.api.api_client,
+            "obtener_precios_argentina_lote",
+            return_value={
+                "10": {"normal": 12.0, "oferta": 9.60, "descuento": 20},
+                "20": {"normal": 25.0, "oferta": 20.0, "descuento": 20},
+            },
+        ):
+            res = self.api.search_or_scan_deals({
+                "calidad": "> 90% (Extremadamente Positivas)",
+                "precio_max_usd": "$10,50 USD",
+                "descuento": "Hasta 25%",
+                "limite": 25,
+            })
+
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["total_filtered"], 1)
+        self.assertEqual(res["items"][0]["appid"], "10")
+        called_params = mock_get.call_args_list[0].kwargs["params"]
+        self.assertEqual(called_params["steamRating"], "90")
+        self.assertEqual(called_params["sortBy"], "Metacritic")
+        self.assertIn("upperPrice", called_params)
+
+    @patch("web_bridge.api_deals.HTTP_SESSION.get")
+    def test_search_deals_enriches_steamspy_rating_for_quality_filter(self, mock_get):
+        store_resp = MagicMock(status_code=200)
+        store_resp.json.return_value = {
+            "items": [{"id": 292030, "name": "The Witcher 3: Wild Hunt", "tiny_image": "https://img/w3.jpg"}]
+        }
+        spy_resp = MagicMock(status_code=200)
+        spy_resp.json.return_value = {
+            "genre": "RPG",
+            "tags": {"RPG": 100, "Open World": 90, "Singleplayer": 80},
+            "positive": 960,
+            "negative": 40,
+        }
+
+        def _dispatch(url, **_kwargs):
+            return store_resp if "storesearch" in url else spy_resp
+
+        mock_get.side_effect = _dispatch
+        with patch.object(
+            self.api.api_client,
+            "obtener_precios_argentina_lote",
+            return_value={"292030": {"normal": 29.99, "oferta": 5.99, "descuento": 80}},
+        ):
+            res = self.api.search_or_scan_deals({
+                "query": "Witcher",
+                "calidad": "> 80% (Muy Positivas)",
+                "precio_max_usd": "10",
+            })
+
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["mode"], "search")
+        self.assertEqual(res["total_filtered"], 1)
+        self.assertEqual(res["items"][0]["appid"], "292030")
+        self.assertEqual(res["items"][0]["rating"], "96")
+
+    @patch("web_bridge.api_deals.HTTP_SESSION.get")
+    def test_scan_deals_enriches_missing_metadata_for_category_and_modality(self, mock_get):
+        cs_page = MagicMock(status_code=200)
+        cs_page.json.return_value = [
+            {"steamAppID": "501", "title": "Coop RPG", "normalPrice": "20.00", "salePrice": "5.00", "savings": "75", "steamRatingPercent": "92"},
+            {"steamAppID": "502", "title": "Racing Game", "normalPrice": "20.00", "salePrice": "5.00", "savings": "75", "steamRatingPercent": "90"},
+        ]
+        cs_empty = MagicMock(status_code=200)
+        cs_empty.json.return_value = []
+
+        spy_501 = MagicMock(status_code=200)
+        spy_501.json.return_value = {
+            "genre": "RPG, Action",
+            "tags": {"RPG": 100, "Action RPG": 80, "Online Co-op": 70},
+            "positive": 920,
+            "negative": 80,
+        }
+        spy_502 = MagicMock(status_code=200)
+        spy_502.json.return_value = {
+            "genre": "Racing",
+            "tags": {"Racing": 100, "Singleplayer": 80},
+            "positive": 900,
+            "negative": 100,
+        }
+
+        cs_calls = {"n": 0}
+
+        def _dispatch(url, **_kwargs):
+            if "cheapshark" in url:
+                cs_calls["n"] += 1
+                return cs_page if cs_calls["n"] == 1 else cs_empty
+            if "appid=501" in url:
+                return spy_501
+            return spy_502
+
+        mock_get.side_effect = _dispatch
+        with patch.object(
+            self.api.api_client,
+            "obtener_precios_argentina_lote",
+            return_value={
+                "501": {"normal": 20.0, "oferta": 5.0, "descuento": 75},
+                "502": {"normal": 20.0, "oferta": 5.0, "descuento": 75},
+            },
+        ):
+            res = self.api.search_or_scan_deals({
+                "cat_padre": "⚔️ Rol / RPG",
+                "modalidad": "Cooperativo Online",
+                "calidad": "> 80% (Muy Positivas)",
+                "limite": 25,
+            })
+
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["total_filtered"], 1)
+        self.assertEqual(res["items"][0]["appid"], "501")
+        self.assertEqual(res["items"][0]["modalidad"], "Cooperativo Online")
+        self.assertIsNotNone(self.db.get_game_meta("501"))
 
 
 if __name__ == "__main__":
