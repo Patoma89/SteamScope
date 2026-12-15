@@ -191,7 +191,7 @@ class TestWebBridge(unittest.TestCase):
         with open(version_json_path, "r", encoding="utf-8") as f:
             data = json.load(f)
 
-        self.assertEqual(APP_VERSION, "3.0.3")
+        self.assertEqual(APP_VERSION, "3.0.4")
         self.assertEqual(data["version"].lstrip("vV"), APP_VERSION)
         self.assertEqual(PATCH_NOTES[0]["version"], f"v{APP_VERSION}")
         self.assertEqual(self.api.get_bootstrap()["version"], APP_VERSION)
@@ -1164,6 +1164,49 @@ class TestWebBridge(unittest.TestCase):
         self.assertEqual(res["items"][0]["appid"], "501")
         self.assertEqual(res["items"][0]["modalidad"], "Cooperativo Online")
         self.assertIsNotNone(self.db.get_game_meta("501"))
+
+    def test_valuate_library_does_not_zero_failed_games_and_supports_force_refresh(self):
+        self.db.save_library_batch([
+            {"appid": "10", "titulo": "Valued Game", "horas": 5.0, "minutos": 300, "price_usd": -1.0},
+            {"appid": "20", "titulo": "Rate Limited Game", "horas": 1.0, "minutos": 60, "price_usd": -1.0},
+            {"appid": "30", "titulo": "Old Zeroed Game", "horas": 0.0, "minutos": 0, "price_usd": 0.0},
+        ])
+
+        with patch.object(
+            self.api.api_client,
+            "obtener_precios_argentina_lote",
+            return_value={"10": {"normal": 19.99, "oferta": 9.99, "descuento": 50}},
+        ):
+            r1 = self.api.valuate_library()
+
+        self.assertTrue(r1["ok"])
+        self.assertEqual(r1["updated_count"], 1)
+        self.assertEqual(r1["failed_count"], 1)
+        self.assertEqual(r1["remaining_pending"], 1)
+
+        lib_after = {g["appid"]: g["price_usd"] for g in self.db.get_library_cached()}
+        self.assertAlmostEqual(lib_after["10"], 19.99)
+        self.assertEqual(lib_after["20"], -1.0)
+        self.assertEqual(lib_after["30"], 0.0)
+
+        with patch.object(
+            self.api.api_client,
+            "obtener_precios_argentina_lote",
+            return_value={
+                "10": {"normal": 24.99, "oferta": 24.99, "descuento": 0},
+                "20": {"normal": 14.99, "oferta": 14.99, "descuento": 0},
+                "30": {"normal": 9.99, "oferta": 9.99, "descuento": 0},
+            },
+        ):
+            r2 = self.api.valuate_library(0, force_refresh=True)
+
+        self.assertTrue(r2["ok"])
+        self.assertEqual(r2["updated_count"], 3)
+        self.assertEqual(r2["failed_count"], 0)
+        self.assertEqual(r2["remaining_pending"], 0)
+        lib_refreshed = self.api.get_library({"page": 1})
+        self.assertAlmostEqual(lib_refreshed["valuation"]["total_value_usd"], 49.97)
+        self.assertEqual(lib_refreshed["valuation"]["pending_count"], 0)
 
 
 if __name__ == "__main__":

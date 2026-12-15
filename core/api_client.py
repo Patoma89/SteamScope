@@ -1,6 +1,7 @@
 import html
 import math
 import re
+import time
 import xml.etree.ElementTree as ET
 import concurrent.futures
 from datetime import datetime
@@ -217,28 +218,43 @@ class SteamAPIClient:
         self.session = session or HTTP_SESSION
 
     def obtener_precios_argentina_lote(self, lista_appids):
-        """Consulta precios de hasta N juegos agrupándolos en bloques de 30 AppIDs en paralelo."""
+        """Consulta precios de hasta N juegos agrupándolos en bloques de 40 AppIDs con reintento ante HTTP 429."""
         precios_ar = {}
         if not lista_appids:
             return precios_ar
         chunks = [lista_appids[i:i + 40] for i in range(0, len(lista_appids), 40)]
 
         def _fetch_chunk(chunk):
-            try:
-                ids_str = ",".join(str(x) for x in chunk)
-                url = f"https://store.steampowered.com/api/appdetails?appids={ids_str}&cc=ar&filters=price_overview"
-                r = self.session.get(url, timeout=6)
-                if r.status_code == 200:
-                    return r.json()
-            except Exception:
-                pass
+            ids_str = ",".join(str(x) for x in chunk)
+            url = f"https://store.steampowered.com/api/appdetails?appids={ids_str}&cc=ar&filters=price_overview"
+            for attempt in range(2):
+                try:
+                    r = self.session.get(url, timeout=6)
+                    if r.status_code == 200:
+                        data = r.json()
+                        if isinstance(data, dict):
+                            return data
+                    if r.status_code == 429 and attempt == 0:
+                        time.sleep(1.2)
+                        continue
+                    if attempt == 0 and r.status_code >= 500:
+                        time.sleep(0.8)
+                        continue
+                    return {}
+                except Exception:
+                    if attempt == 0:
+                        time.sleep(0.8)
+                        continue
+                    return {}
             return {}
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
             for res in ex.map(_fetch_chunk, chunks):
                 if isinstance(res, dict):
                     for aid, info in res.items():
-                        if isinstance(info, dict) and info.get("success"):
+                        if not isinstance(info, dict):
+                            continue
+                        if info.get("success"):
                             data = info.get("data")
                             if isinstance(data, dict):
                                 if "price_overview" in data:
@@ -246,14 +262,21 @@ class SteamAPIClient:
                                     precios_ar[str(aid)] = {
                                         "normal": po.get("initial", 0) / 100.0,
                                         "oferta": po.get("final", 0) / 100.0,
-                                        "descuento": po.get("discount_percent", 0)
+                                        "descuento": po.get("discount_percent", 0),
                                     }
                                 else:
                                     precios_ar[str(aid)] = {
                                         "normal": 0.0,
                                         "oferta": 0.0,
-                                        "descuento": 0
+                                        "descuento": 0,
                                     }
+                        elif info.get("success") is False:
+                            # Steam respondió OK al lote pero el AppID ya no está listado en la tienda
+                            precios_ar[str(aid)] = {
+                                "normal": 0.0,
+                                "oferta": 0.0,
+                                "descuento": 0,
+                            }
         return precios_ar
 
     def resolver_nombre_individual(self, appid):
@@ -567,11 +590,15 @@ class SteamAPIClient:
 
         def _fetch_reviews():
             try:
-                r_rev = self.session.get(f"https://store.steampowered.com/appreviews/{appid}?json=1&language=all&purchase_type=all", timeout=4)
-                if r_rev.status_code == 200:
+                r_rev = self.session.get(
+                    f"https://store.steampowered.com/appreviews/{appid}?json=1&language=all&purchase_type=all&num_per_page=0",
+                    timeout=4,
+                )
+                ctype = (r_rev.headers.get("content-type") or "").lower()
+                if r_rev.status_code == 200 and "json" in ctype:
                     q_sum = r_rev.json().get("query_summary", {})
                     desc_rev = q_sum.get("review_score_desc", "")
-                    tot_rev = q_sum.get("total_reviews", 0)
+                    tot_rev = int(q_sum.get("total_reviews", 0) or 0)
                     traducciones = {
                         "Overwhelmingly Positive": "extremadamente positivas",
                         "Very Positive": "muy positivas",
@@ -579,11 +606,40 @@ class SteamAPIClient:
                         "Mostly Positive": "mayormente positivas",
                         "Mixed": "variadas",
                         "Mostly Negative": "mayormente negativas",
-                        "Negative": "negativas"
+                        "Negative": "negativas",
                     }
                     desc_es = traducciones.get(desc_rev, desc_rev.lower())
-                    if tot_rev > 0:
+                    if tot_rev > 0 and desc_es:
                         return (desc_es, f"({tot_rev:,} reseñas)".replace(",", "."))
+            except Exception:
+                pass
+            # Fallback a SteamSpy si Steam devuelve HTML/captcha o rate-limit
+            try:
+                r_spy = self.session.get(
+                    f"https://steamspy.com/api.php?request=appdetails&appid={appid}",
+                    timeout=3.5,
+                )
+                if r_spy.status_code == 200:
+                    s_data = r_spy.json()
+                    if isinstance(s_data, dict):
+                        pos = int(s_data.get("positive", 0) or 0)
+                        neg = int(s_data.get("negative", 0) or 0)
+                        tot_rev = pos + neg
+                        if tot_rev > 0:
+                            pct = (pos / tot_rev) * 100.0
+                            if pct >= 95.0 and tot_rev >= 500:
+                                desc_es = "extremadamente positivas"
+                            elif pct >= 80.0:
+                                desc_es = "muy positivas"
+                            elif pct >= 70.0:
+                                desc_es = "mayormente positivas"
+                            elif pct >= 40.0:
+                                desc_es = "variadas"
+                            elif pct >= 20.0:
+                                desc_es = "mayormente negativas"
+                            else:
+                                desc_es = "negativas"
+                            return (desc_es, f"({tot_rev:,} reseñas)".replace(",", "."))
             except Exception:
                 pass
             return None

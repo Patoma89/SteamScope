@@ -261,9 +261,9 @@
 
     document.getElementById("btn-ficha-share")?.addEventListener("click", async () => {
       const r = await window.pywebview.api.get_share_text(dealRef);
-      if (r?.ok && navigator.clipboard) {
-        await navigator.clipboard.writeText(r.text);
-        ui().showToast("📋 Ficha copiada para WhatsApp / Discord");
+      if (r?.ok && r.text) {
+        const okCopy = await ui().copyText(r.text);
+        ui().showToast(okCopy ? "📋 Ficha copiada para WhatsApp / Discord" : "⚠️ No se pudo copiar al portapapeles");
       }
     });
 

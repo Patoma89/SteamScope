@@ -355,6 +355,7 @@
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
           <button type="button" class="btn-primary-accent" id="btn-lib-sync">🔄 Sincronizar Biblioteca</button>
           <button type="button" class="btn-ghost" id="btn-lib-valuate">💰 Valuar Cuenta</button>
+          <button type="button" class="btn-ghost" id="btn-lib-revaluate" title="Recalcular todos los precios con valores actuales de Steam">♻️ Re-valuar Todo</button>
           <button type="button" class="btn-ghost" id="btn-lib-random">🎲 ¿A qué juego hoy?</button>
         </div>
       </div>
@@ -434,17 +435,46 @@
       await _loadLibrary();
     });
 
-    document.getElementById("btn-lib-valuate")?.addEventListener("click", async () => {
-      ui().showToast("💰 Valuando juegos pendientes en Steam...");
-      const r = await window.pywebview.api.valuate_library(120);
-      if (!r?.ok) {
-        ui().showToast(`⚠️ ${r?.error || "Error al valuar"}`);
-        return;
+    const _runValuate = async (forceRefresh) => {
+      const btnVal = document.getElementById("btn-lib-valuate");
+      const btnRev = document.getElementById("btn-lib-revaluate");
+      if (btnVal) btnVal.disabled = true;
+      if (btnRev) btnRev.disabled = true;
+      ui().showToast(
+        forceRefresh
+          ? "⏳ Re-valuando toda tu biblioteca con precios actuales de Steam..."
+          : "💰 Valuando juegos pendientes en Steam..."
+      );
+      try {
+        const r = forceRefresh
+          ? await window.pywebview.api.valuate_library(0, true)
+          : await window.pywebview.api.valuate_library(120, false);
+        if (!r?.ok) {
+          ui().showToast(`⚠️ ${r?.error || "Error al valuar"}`);
+          return;
+        }
+        ui().renderCommandCenter(r.command_center);
+        const upd = Number(r.updated_count || 0);
+        const fail = Number(r.failed_count || 0);
+        const rem = Number(r.remaining_pending || 0);
+        if (!forceRefresh && upd === 0 && rem === 0 && fail === 0) {
+          ui().showToast("✅ Todos tus juegos ya están valuados. Usá '♻️ Re-valuar Todo' si querés actualizar precios.");
+        } else {
+          const extras = [];
+          if (rem > 0) extras.push(`${rem} pendientes`);
+          if (fail > 0) extras.push(`${fail} omitidos por límite de Steam`);
+          const suffix = extras.length ? ` (${extras.join(" · ")})` : "";
+          ui().showToast(`💰 Valuación actualizada: ${upd} juegos${suffix}`);
+        }
+        await _loadLibrary();
+      } finally {
+        if (btnVal) btnVal.disabled = false;
+        if (btnRev) btnRev.disabled = false;
       }
-      ui().renderCommandCenter(r.command_center);
-      ui().showToast(`💰 Valuación actualizada (${r.updated_count} juegos)`);
-      await _loadLibrary();
-    });
+    };
+
+    document.getElementById("btn-lib-valuate")?.addEventListener("click", () => _runValuate(false));
+    document.getElementById("btn-lib-revaluate")?.addEventListener("click", () => _runValuate(true));
 
     document.getElementById("btn-lib-random")?.addEventListener("click", async () => {
       const r = await window.pywebview.api.pick_random_backlog();
@@ -502,6 +532,16 @@
     const fmt = ui().formatPrice;
     const m = res.metrics || {};
     const v = res.valuation || {};
+
+    const statusLine = document.getElementById("lib-status-line");
+    if (statusLine) {
+      const pend = Number(v.pending_count || 0);
+      statusLine.textContent = m.total
+        ? (pend > 0
+            ? `${v.priced_count || 0}/${m.total} juegos valuados · ${pend} pendientes (clic en 💰 Valuar Cuenta).`
+            : `${v.priced_count || 0}/${m.total} juegos valuados con precios actuales en caché SQLite.`)
+        : "Caché SQLite instantánea (0 ms).";
+    }
 
     const metricsGrid = document.getElementById("lib-metrics-grid");
     if (metricsGrid) {

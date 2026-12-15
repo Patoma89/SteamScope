@@ -7,7 +7,7 @@ import threading
 import winsound
 
 # ================= CONSTANTES Y CONFIGURACIÓN =================
-APP_VERSION = "3.0.3"
+APP_VERSION = "3.0.4"
 APP_NAME = "SteamScope"
 
 UPDATE_JSON_URL = "https://raw.githubusercontent.com/Patoma89/SteamScope/main/version.json"
@@ -15,6 +15,16 @@ GITHUB_API_RELEASES = "https://api.github.com/repos/Patoma89/SteamScope/releases
 FALLBACK_RELEASES_WEB = "https://github.com/Patoma89/SteamScope/releases"
 
 PATCH_NOTES = [
+    {
+        "version": "v3.0.4",
+        "fecha": "Diciembre 2026",
+        "cambios": [
+            "💰 Valuación de biblioteca blindada ante HTTP 429/timeouts: reintento automático sin pisar juegos con $0.00 falso cuando falla la red.",
+            "♻️ Nuevo botón 'Re-valuar Todo' en Mi Biblioteca para recalcular precios actuales en cualquier PC y mostrar juegos pendientes vs valuados.",
+            "⭐ Reseñas de Steam restauradas en Ficha Técnica y Comparador Versus mediante validación JSON + fallback automático a SteamSpy.",
+            "📋 Copia al portapapeles unificada con fallback seguro para WebView2 en Changuito, Ofertas y Ficha Técnica."
+        ]
+    },
     {
         "version": "v3.0.3",
         "fecha": "Diciembre 2026",

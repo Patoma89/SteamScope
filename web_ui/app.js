@@ -507,19 +507,8 @@ function renderCartModal(res) {
       showToast(`⚠️ ${shareRes?.error || "No se pudo copiar el resumen."}`);
       return;
     }
-    try {
-      await navigator.clipboard.writeText(shareRes.text);
-    } catch (_) {
-      const ta = document.createElement("textarea");
-      ta.value = shareRes.text;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      ta.remove();
-    }
-    showToast("📋 Resumen del changuito copiado");
+    const okCopy = await copyText(shareRes.text);
+    showToast(okCopy ? "📋 Resumen del changuito copiado" : "⚠️ No se pudo copiar al portapapeles");
   });
 
   document.getElementById("btn-cart-done")?.addEventListener("click", () => closeModal("modal-cart"));
@@ -863,9 +852,35 @@ function wireEvents() {
   });
 }
 
+async function copyText(text) {
+  const txt = String(text ?? "");
+  if (!txt) return false;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(txt);
+      return true;
+    }
+  } catch (_) {}
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = txt;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return Boolean(ok);
+  } catch (_) {
+    return false;
+  }
+}
+
 window.SteamScopeUI = {
   formatPrice,
   escapeHtml,
+  copyText,
   steamCoverUrl,
   handleSteamImgError,
   showToast,

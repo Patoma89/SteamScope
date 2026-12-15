@@ -302,6 +302,7 @@ class WebAPIAccountMixin:
         total_val = 0.0
         unplayed_val = 0.0
         priced_count = 0
+        pending_count = 0
         for g in raw_lib:
             pr = float(g.get("price_usd", -1.0) if g.get("price_usd") is not None else -1.0)
             if pr >= 0:
@@ -309,6 +310,8 @@ class WebAPIAccountMixin:
                 total_val += pr
                 if float(g.get("horas", 0.0) or 0.0) < 0.1:
                     unplayed_val += pr
+            else:
+                pending_count += 1
 
         horas_tot = float(metrics.get("horas_totales", 0.0) or 0.0)
         cost_per_hour = round(total_val / horas_tot, 2) if horas_tot > 0 and total_val > 0 else 0.0
@@ -363,6 +366,7 @@ class WebAPIAccountMixin:
                 "total_value_usd": round(total_val, 2),
                 "unplayed_value_usd": round(unplayed_val, 2),
                 "priced_count": priced_count,
+                "pending_count": pending_count,
                 "cost_per_hour_usd": cost_per_hour,
             },
             "friend_id": friend_id,
@@ -397,35 +401,58 @@ class WebAPIAccountMixin:
             "command_center": self.get_command_center_data(),
         }
 
-    def valuate_library(self, max_games: int = 120) -> Dict[str, Any]:
-        """Consulta precios actuales en Steam para valuar juegos de la biblioteca sin precio."""
+    def valuate_library(self, max_games: int = 120, force_refresh: bool = False) -> Dict[str, Any]:
+        """Consulta precios actuales en Steam para valuar juegos pendientes o refrescar toda la biblioteca."""
         raw_lib = self.db.get_library_cached() or []
         if not raw_lib:
             return {"ok": False, "error": "Primero sincronizá tu biblioteca de Steam."}
 
-        pending_ids = [
-            str(g["appid"])
-            for g in raw_lib
-            if float(g.get("price_usd", -1.0) if g.get("price_usd") is not None else -1.0) < 0
-        ][:int(max_games or 120)]
+        if force_refresh:
+            target_ids = [str(g["appid"]) for g in raw_lib if g.get("appid")]
+            if max_games and int(max_games) > 0:
+                target_ids = target_ids[:int(max_games)]
+        else:
+            target_ids = [
+                str(g["appid"])
+                for g in raw_lib
+                if float(g.get("price_usd", -1.0) if g.get("price_usd") is not None else -1.0) < 0
+            ][:int(max_games or 120)]
 
-        if not pending_ids:
-            return {"ok": True, "updated_count": 0, "command_center": self.get_command_center_data()}
+        if not target_ids:
+            return {
+                "ok": True,
+                "updated_count": 0,
+                "failed_count": 0,
+                "remaining_pending": 0,
+                "command_center": self.get_command_center_data(),
+            }
 
-        precios_ar = self.api_client.obtener_precios_argentina_lote(pending_ids) or {}
+        precios_ar = self.api_client.obtener_precios_argentina_lote(target_ids) or {}
         mapa_precios = {}
-        for aid in pending_ids:
-            info = precios_ar.get(aid)
-            if info:
+        failed_count = 0
+        for aid in target_ids:
+            if aid in precios_ar:
+                info = precios_ar[aid]
                 mapa_precios[aid] = float(info.get("normal") or info.get("oferta") or 0.0)
             else:
-                mapa_precios[aid] = 0.0
+                # Error de red o rate-limit (429): NO pisar con 0.0 para poder reintentar luego
+                failed_count += 1
 
-        self.db.update_library_prices_batch(mapa_precios)
+        if mapa_precios:
+            self.db.update_library_prices_batch(mapa_precios)
+
+        refreshed_lib = self.db.get_library_cached() or []
+        remaining_pending = sum(
+            1
+            for g in refreshed_lib
+            if float(g.get("price_usd", -1.0) if g.get("price_usd") is not None else -1.0) < 0
+        )
         self.sfx.play("coin")
         return {
             "ok": True,
             "updated_count": len(mapa_precios),
+            "failed_count": failed_count,
+            "remaining_pending": remaining_pending,
             "command_center": self.get_command_center_data(),
         }
 

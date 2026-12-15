@@ -125,6 +125,60 @@ class TestAPIClient(unittest.TestCase):
         val = consultar_dolar_api("oficial")
         self.assertAlmostEqual(val, 1080.0)
 
+    @patch("core.api_client.time.sleep")
+    def test_obtener_precios_argentina_lote_retries_on_429_and_marks_delisted_zero(self, mock_sleep):
+        mock_session = MagicMock()
+        resp_429 = MagicMock(status_code=429)
+        resp_ok = MagicMock(status_code=200)
+        resp_ok.json.return_value = {
+            "10": {"success": True, "data": {"price_overview": {"initial": 1999, "final": 999, "discount_percent": 50}}},
+            "20": {"success": False},
+        }
+        mock_session.get.side_effect = [resp_429, resp_ok]
+
+        client = SteamAPIClient(session=mock_session)
+        precios = client.obtener_precios_argentina_lote(["10", "20"])
+        self.assertAlmostEqual(precios["10"]["normal"], 19.99)
+        self.assertIn("20", precios)
+        self.assertEqual(precios["20"]["normal"], 0.0)
+        mock_sleep.assert_called_once()
+
+        # Error persistente (429 ambas veces): no debe devolver 0.0 falso
+        mock_session.get.side_effect = [MagicMock(status_code=429), MagicMock(status_code=429)]
+        precios_fail = client.obtener_precios_argentina_lote(["30"])
+        self.assertEqual(precios_fail, {})
+
+    def test_descargar_ficha_reviews_fallback_to_steamspy_on_html(self):
+        mock_session = MagicMock()
+        r_details = MagicMock(status_code=200)
+        r_details.json.return_value = {"292030": {"success": True, "data": {"name": "The Witcher 3"}}}
+        r_us = MagicMock(status_code=200)
+        r_us.json.return_value = {"292030": {"success": True, "data": {"price_overview": {"initial": 3999, "final": 3999}}}}
+        r_html_rev = MagicMock(status_code=200, headers={"content-type": "text/html; charset=UTF-8"})
+        r_spy = MagicMock(status_code=200)
+        r_spy.json.return_value = {"positive": 960, "negative": 40}
+        r_cs = MagicMock(status_code=404)
+        r_pdb = MagicMock(status_code=404)
+
+        def _dispatch(url, **_kwargs):
+            if "cc=ar" in url:
+                return r_details
+            if "cc=us" in url:
+                return r_us
+            if "appreviews" in url:
+                return r_html_rev
+            if "steamspy" in url:
+                return r_spy
+            if "cheapshark" in url:
+                return r_cs
+            return r_pdb
+
+        mock_session.get.side_effect = _dispatch
+        client = SteamAPIClient(session=mock_session)
+        data, _img, rev, _hist, _proton = client.descargar_ficha_completa_paralelo("292030")
+        self.assertIsNotNone(data)
+        self.assertEqual(rev, ("extremadamente positivas", "(1.000 reseñas)"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,11 +1,11 @@
 {
-  "version": "v3.0.3",
-  "url": "https://github.com/Patoma89/SteamScope/releases/download/v3.0.3/SteamScope_v3.0.3_Setup.exe",
-  "sha256": "4913ff331421a91deeb852a485e7bdf36d5453c92e490cd6f2691afb85241d5b",
+  "version": "v3.0.4",
+  "url": "https://github.com/Patoma89/SteamScope/releases/download/v3.0.4/SteamScope_v3.0.4_Setup.exe",
+  "sha256": "569970aab241e0b56bc4404a610b2c9f6f12de4af1a9c41697a23bee7703b5ad",
   "notas": [
-    "🔍 Buscador y escaneo de ofertas corregidos: filtros nativos en CheapShark (steamRating, lowerPrice, upperPrice con margen AR y sortBy dinámico).",
-    "⭐ Enriquecimiento paralelo por SteamSpy al buscar por nombre o filtrar por categoría/modalidad.",
-    "🤝 Compatibilidad ES/EN en modalidades (Cooperativo Online, Cooperativo Local, Multijugador PvP y Single-Player).",
-    "⚡ Re-escaneo automático al cambiar filtros sin resultados locales y botón rápido en vista vacía."
+    "💰 Valuación de biblioteca blindada ante HTTP 429/timeouts sin pisar juegos con $0.00 falso.",
+    "♻️ Nuevo botón 'Re-valuar Todo' en Mi Biblioteca para recalcular precios actuales en cualquier PC.",
+    "⭐ Reseñas de Steam restauradas en Ficha Técnica y Comparador Versus vía validación JSON + fallback SteamSpy.",
+    "📋 Copia segura al portapapeles en WebView2 para Changuito, Ofertas y Ficha Técnica."
   ]
 }

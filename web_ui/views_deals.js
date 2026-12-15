@@ -645,9 +645,9 @@
           if (r?.ok) { ui().renderCommandCenter(r.command_center); queryAndRender(); }
         } else if (act === "share") {
           const r = await window.pywebview.api.get_share_text(item);
-          if (r?.ok && navigator.clipboard) {
-            await navigator.clipboard.writeText(r.text);
-            ui().showToast("📋 Ficha copiada al portapapeles");
+          if (r?.ok && r.text) {
+            const okCopy = await ui().copyText(r.text);
+            ui().showToast(okCopy ? "📋 Ficha copiada al portapapeles" : "⚠️ No se pudo copiar al portapapeles");
           }
         } else if (act === "discord") {
           const r = await window.pywebview.api.send_discord_webhook(item);
