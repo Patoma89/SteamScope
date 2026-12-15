@@ -26,7 +26,7 @@
       <a href="#top" class="brand">
         <img src="assets/favicon.ico" alt="SteamScope Logo" class="brand-icon" />
         <span class="brand-name">SteamScope</span>
-        <span class="version-pill">v3.0.4 NEXT</span>
+        <span class="version-pill">v3.0.5 NEXT</span>
       </a>
 
       <nav class="nav-links" aria-label="Navegación principal">
@@ -330,6 +330,18 @@
 
         <div class="changelog-list">
           <details class="changelog-item" open>
+            <summary>
+              <span class="cl-ver">v3.0.5 NEXT</span>
+              <span class="cl-title">Parseo F2P Exacto &amp; Lotes 4x Más Rápidos en Biblioteca</span>
+              <span class="cl-date">Diciembre 2026</span>
+            </summary>
+            <ul>
+              <li>🆓 Los juegos Free-to-Play (donde Steam devuelve <code>data: []</code>) ya se registran correctamente en <code>$0.00</code> y dejan de contarse como omitidos.</li>
+              <li>⚡ Lotes de consulta optimizados a 200 AppIDs por petición (4 veces menos llamadas a Steam y subdivisión automática ante HTTP 500/414).</li>
+            </ul>
+          </details>
+
+          <details class="changelog-item">
             <summary>
               <span class="cl-ver">v3.0.4 NEXT</span>
               <span class="cl-title">Valuación Resiliente, Reseñas SteamSpy &amp; Portapapeles Blindado</span>

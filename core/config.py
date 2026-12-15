@@ -7,7 +7,7 @@ import threading
 import winsound
 
 # ================= CONSTANTES Y CONFIGURACIÓN =================
-APP_VERSION = "3.0.4"
+APP_VERSION = "3.0.5"
 APP_NAME = "SteamScope"
 
 UPDATE_JSON_URL = "https://raw.githubusercontent.com/Patoma89/SteamScope/main/version.json"
@@ -15,6 +15,14 @@ GITHUB_API_RELEASES = "https://api.github.com/repos/Patoma89/SteamScope/releases
 FALLBACK_RELEASES_WEB = "https://github.com/Patoma89/SteamScope/releases"
 
 PATCH_NOTES = [
+    {
+        "version": "v3.0.5",
+        "fecha": "Diciembre 2026",
+        "cambios": [
+            "🆓 Corrección en valuación de biblioteca: los juegos F2P/gratis (donde Steam devuelve data=[]) ahora se registran en $0.00 sin aparecer falsamente como omitidos por límite de Steam.",
+            "⚡ Lotes de precios optimizados a 200 AppIDs por petición (4x menos llamadas a la API de Steam y respaldo automático por sub-lotes ante HTTP 500/414)."
+        ]
+    },
     {
         "version": "v3.0.4",
         "fecha": "Diciembre 2026",

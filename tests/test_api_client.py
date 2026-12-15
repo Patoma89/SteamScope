@@ -132,13 +132,16 @@ class TestAPIClient(unittest.TestCase):
         resp_ok = MagicMock(status_code=200)
         resp_ok.json.return_value = {
             "10": {"success": True, "data": {"price_overview": {"initial": 1999, "final": 999, "discount_percent": 50}}},
+            "15": {"success": True, "data": []},
             "20": {"success": False},
         }
         mock_session.get.side_effect = [resp_429, resp_ok]
 
         client = SteamAPIClient(session=mock_session)
-        precios = client.obtener_precios_argentina_lote(["10", "20"])
+        precios = client.obtener_precios_argentina_lote(["10", "15", "20"])
         self.assertAlmostEqual(precios["10"]["normal"], 19.99)
+        self.assertIn("15", precios)
+        self.assertEqual(precios["15"]["normal"], 0.0)
         self.assertIn("20", precios)
         self.assertEqual(precios["20"]["normal"], 0.0)
         mock_sleep.assert_called_once()

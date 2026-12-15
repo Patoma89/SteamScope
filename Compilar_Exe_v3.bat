@@ -17,7 +17,7 @@ if exist "%LOCALAPPDATA%\Python\pythoncore-3.14-64\python.exe" (
     )
 )
 
-set "APP_VER=3.0.4"
+set "APP_VER=3.0.5"
 for /f "delims=" %%V in ('"%PY_CMD%" -c "from core.config import APP_VERSION; print(APP_VERSION)" 2^>nul') do set "APP_VER=%%V"
 
 echo [1/3] Verificando PyInstaller y pywebview...

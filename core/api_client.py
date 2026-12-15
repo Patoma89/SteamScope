@@ -218,22 +218,27 @@ class SteamAPIClient:
         self.session = session or HTTP_SESSION
 
     def obtener_precios_argentina_lote(self, lista_appids):
-        """Consulta precios de hasta N juegos agrupándolos en bloques de 40 AppIDs con reintento ante HTTP 429."""
+        """Consulta precios de hasta N juegos agrupándolos en bloques de 200 AppIDs con fallback y reintento ante HTTP 429."""
         precios_ar = {}
         if not lista_appids:
             return precios_ar
-        chunks = [lista_appids[i:i + 40] for i in range(0, len(lista_appids), 40)]
+        chunks = [lista_appids[i:i + 200] for i in range(0, len(lista_appids), 200)]
 
         def _fetch_chunk(chunk):
             ids_str = ",".join(str(x) for x in chunk)
             url = f"https://store.steampowered.com/api/appdetails?appids={ids_str}&cc=ar&filters=price_overview"
             for attempt in range(2):
                 try:
-                    r = self.session.get(url, timeout=6)
+                    r = self.session.get(url, timeout=8)
                     if r.status_code == 200:
                         data = r.json()
                         if isinstance(data, dict):
                             return data
+                    if r.status_code in (414, 500) and len(chunk) > 50:
+                        merged = {}
+                        for i in range(0, len(chunk), 50):
+                            merged.update(_fetch_chunk(chunk[i:i + 50]))
+                        return merged
                     if r.status_code == 429 and attempt == 0:
                         time.sleep(1.2)
                         continue
@@ -248,7 +253,7 @@ class SteamAPIClient:
                     return {}
             return {}
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
             for res in ex.map(_fetch_chunk, chunks):
                 if isinstance(res, dict):
                     for aid, info in res.items():
@@ -256,20 +261,20 @@ class SteamAPIClient:
                             continue
                         if info.get("success"):
                             data = info.get("data")
-                            if isinstance(data, dict):
-                                if "price_overview" in data:
-                                    po = data["price_overview"]
-                                    precios_ar[str(aid)] = {
-                                        "normal": po.get("initial", 0) / 100.0,
-                                        "oferta": po.get("final", 0) / 100.0,
-                                        "descuento": po.get("discount_percent", 0),
-                                    }
-                                else:
-                                    precios_ar[str(aid)] = {
-                                        "normal": 0.0,
-                                        "oferta": 0.0,
-                                        "descuento": 0,
-                                    }
+                            if isinstance(data, dict) and "price_overview" in data:
+                                po = data["price_overview"]
+                                precios_ar[str(aid)] = {
+                                    "normal": po.get("initial", 0) / 100.0,
+                                    "oferta": po.get("final", 0) / 100.0,
+                                    "descuento": po.get("discount_percent", 0),
+                                }
+                            else:
+                                # Juegos F2P/gratis: Steam PHP devuelve data=[] o dict sin price_overview
+                                precios_ar[str(aid)] = {
+                                    "normal": 0.0,
+                                    "oferta": 0.0,
+                                    "descuento": 0,
+                                }
                         elif info.get("success") is False:
                             # Steam respondió OK al lote pero el AppID ya no está listado en la tienda
                             precios_ar[str(aid)] = {

@@ -1,11 +1,9 @@
 {
-  "version": "v3.0.4",
-  "url": "https://github.com/Patoma89/SteamScope/releases/download/v3.0.4/SteamScope_v3.0.4_Setup.exe",
-  "sha256": "569970aab241e0b56bc4404a610b2c9f6f12de4af1a9c41697a23bee7703b5ad",
+  "version": "v3.0.5",
+  "url": "https://github.com/Patoma89/SteamScope/releases/download/v3.0.5/SteamScope_v3.0.5_Setup.exe",
+  "sha256": "3ecd9922b2b3eca6b8d82e0c91555c797b1be06e659f7a1fae939a1d7b887031",
   "notas": [
-    "💰 Valuación de biblioteca blindada ante HTTP 429/timeouts sin pisar juegos con $0.00 falso.",
-    "♻️ Nuevo botón 'Re-valuar Todo' en Mi Biblioteca para recalcular precios actuales en cualquier PC.",
-    "⭐ Reseñas de Steam restauradas en Ficha Técnica y Comparador Versus vía validación JSON + fallback SteamSpy.",
-    "📋 Copia segura al portapapeles en WebView2 para Changuito, Ofertas y Ficha Técnica."
+    "🆓 Corrección en valuación de biblioteca: los juegos F2P/gratis (data=[]) ya se registran en $0.00 sin aparecer falsamente como omitidos por límite de Steam.",
+    "⚡ Lotes de precios optimizados a 200 AppIDs por petición (4x menos llamadas a Steam y respaldo por sub-lotes ante HTTP 500/414)."
   ]
 }
