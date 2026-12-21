@@ -10,7 +10,7 @@ import time
 import zipfile
 from collections import Counter
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from core.api_client import HTTP_SESSION, obtener_cotizaciones_dolar
 from core.config import STEAM_CALENDAR, limpiar_cache_imagenes

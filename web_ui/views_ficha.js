@@ -85,9 +85,19 @@
 
     document.getElementById("btn-close-ficha").onclick = () => ui().closeModal("modal-ficha");
 
-    const data = await window.pywebview.api.get_game_details(String(appid), itemRef);
+    let data;
+    try {
+      data = await window.pywebview.api.get_game_details(String(appid), itemRef);
+    } catch (err) {
+      data = { ok: false, error: err?.message || "Error de conexión al cargar la ficha." };
+    }
     if (!data?.ok) {
-      body.innerHTML = `<div class="empty-state">⚠️ ${esc(data?.error || "No se pudo cargar la ficha técnica.")}</div>`;
+      body.innerHTML = `
+        <div class="empty-state" style="display:flex;flex-direction:column;gap:12px;align-items:center">
+          <div>⚠️ ${esc(data?.error || "No se pudo cargar la ficha técnica.")}</div>
+          <button type="button" class="btn-primary-accent" id="btn-ficha-retry">🔄 Reintentar</button>
+        </div>`;
+      document.getElementById("btn-ficha-retry")?.addEventListener("click", () => openFicha(appid, itemRef));
       return;
     }
 
@@ -465,14 +475,32 @@
       ui().showToast("⚠️ Indicá los dos AppIDs para comparar");
       return;
     }
+    const btnVs = document.getElementById("btn-run-versus");
+    if (btnVs) btnVs.disabled = true;
     area.innerHTML = `<div class="skeleton-list"><div class="skeleton-card"></div><div class="skeleton-card"></div></div>`;
-    const res = await window.pywebview.api.compare_games_versus(aId, bId);
-    if (!res?.ok) {
-      area.innerHTML = `<div class="glass-card empty-state">⚠️ ${ui().escapeHtml(res?.error || "Error al comparar")}</div>`;
-      return;
+    try {
+      const res = await window.pywebview.api.compare_games_versus(aId, bId);
+      if (!res?.ok) {
+        area.innerHTML = `
+          <div class="glass-card empty-state" style="display:flex;flex-direction:column;gap:12px;align-items:center">
+            <div>⚠️ ${ui().escapeHtml(res?.error || "Error al comparar")}</div>
+            <button type="button" class="btn-primary-accent" id="btn-vs-retry">🔄 Reintentar</button>
+          </div>`;
+        document.getElementById("btn-vs-retry")?.addEventListener("click", _executeVersus);
+        return;
+      }
+      versusState.lastResult = res;
+      _renderVersusResult(res);
+    } catch (err) {
+      area.innerHTML = `
+        <div class="glass-card empty-state" style="display:flex;flex-direction:column;gap:12px;align-items:center">
+          <div>⚠️ ${ui().escapeHtml(err?.message || "Error inesperado al comparar.")}</div>
+          <button type="button" class="btn-primary-accent" id="btn-vs-retry">🔄 Reintentar</button>
+        </div>`;
+      document.getElementById("btn-vs-retry")?.addEventListener("click", _executeVersus);
+    } finally {
+      if (btnVs) btnVs.disabled = false;
     }
-    versusState.lastResult = res;
-    _renderVersusResult(res);
   }
 
   function _renderVersusResult(res) {

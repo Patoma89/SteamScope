@@ -47,8 +47,9 @@ class WebAPIDealsMixin:
         discount_pct: int,
         rating: Any,
         es_atl: bool,
+        meta_map: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
-        meta = self.db.get_game_meta(appid)
+        meta = meta_map.get(str(appid)) if meta_map is not None else self.db.get_game_meta(appid)
         if meta:
             mod_txt = str(meta[0] or "Single-Player")
             gen_display = str(meta[4] or meta[1] or "Steam")
@@ -151,6 +152,7 @@ class WebAPIDealsMixin:
             appids = [str(it.get("id")) for it in items_raw if it.get("id")]
             mapa_precios_ar = self.api_client.obtener_precios_argentina_lote(appids) if appids else {}
             spy_map = self._enrich_steamspy_batch(appids[:25]) if appids else {}
+            meta_map = self.db.get_game_meta_batch(appids) if appids else {}
             pares_hist = {}
             for aid in appids:
                 if aid in mapa_precios_ar and mapa_precios_ar[aid]["oferta"] > 0:
@@ -187,6 +189,7 @@ class WebAPIDealsMixin:
                         discount_pct=desc,
                         rating=rating_val,
                         es_atl=es_atl,
+                        meta_map=meta_map,
                     )
                 )
         else:
@@ -277,13 +280,13 @@ class WebAPIDealsMixin:
                     pares_hist[aid] = (sale, desc, norm)
                     lote_items.append((d, aid, norm, sale, desc))
 
+                lote_ids = [aid for _d, aid, _norm, _sale, _desc in lote_items]
+                meta_map = self.db.get_game_meta_batch(lote_ids) if lote_ids else {}
                 if (flt["cat_activa"] or flt["mod_activa"]) and lote_items:
-                    missing_meta_ids = [
-                        aid for _d, aid, _norm, _sale, _desc in lote_items
-                        if not self.db.get_game_meta(aid)
-                    ]
+                    missing_meta_ids = [aid for aid in lote_ids if aid not in meta_map]
                     if missing_meta_ids:
                         self._enrich_steamspy_batch(missing_meta_ids)
+                        meta_map.update(self.db.get_game_meta_batch(missing_meta_ids))
 
                 res_atl = self.db.update_historical_min_batch(pares_hist) if pares_hist else {}
                 for d, aid, norm, sale, desc in lote_items:
@@ -299,6 +302,7 @@ class WebAPIDealsMixin:
                         discount_pct=desc,
                         rating=d.get("steamRatingPercent", "0"),
                         es_atl=es_atl,
+                        meta_map=meta_map,
                     )
                     if flt["cat_activa"] and not coincide_categoria_steam(
                         built.get("genero", ""), flt["cat_padre"], flt["subcat"]

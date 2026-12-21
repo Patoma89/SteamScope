@@ -1,11 +1,11 @@
 ; =======================================================
-; Script de Instalación Profesional Completo - SteamScope v3.0.5
+; Script de Instalación Profesional Completo - SteamScope v3.0.6
 ; Desarrollado por Patoma89
 ; =======================================================
 
 #define MyAppName "SteamScope"
 #ifndef MyAppVersion
-#define MyAppVersion "3.0.5"
+#define MyAppVersion "3.0.6"
 #endif
 #define MyAppPublisher "Patoma89"
 #define MyAppURL "https://github.com/Patoma89/SteamScope"

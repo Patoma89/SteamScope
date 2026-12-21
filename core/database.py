@@ -26,6 +26,8 @@ class DatabaseManager:
         try:
             conn.execute("PRAGMA journal_mode=WAL;")
             conn.execute("PRAGMA synchronous=NORMAL;")
+            conn.execute("PRAGMA foreign_keys=ON;")
+            conn.execute("PRAGMA cache_size=-8000;")
         except Exception:
             pass
         return conn
@@ -445,6 +447,30 @@ class DatabaseManager:
         except Exception:
             pass
         return None
+
+    def get_game_meta_batch(self, appids):
+        """Recupera metadata cacheada para múltiples AppIDs en una sola consulta SQLite (evita N+1)."""
+        ids = list(dict.fromkeys(str(a) for a in (appids or []) if a))
+        if not ids:
+            return {}
+        out = {}
+        try:
+            with self.session() as conn:
+                cur = conn.cursor()
+                for i in range(0, len(ids), 500):
+                    chunk = ids[i:i + 500]
+                    placeholders = ",".join("?" for _ in chunk)
+                    rows = cur.execute(
+                        f"SELECT appid, modalidad, genero, is_sp, is_mp, genres_list "
+                        f"FROM game_metadata WHERE appid IN ({placeholders})",
+                        chunk,
+                    ).fetchall()
+                    for r in rows:
+                        if r[5] and r[5] not in ("General", "Varios", ""):
+                            out[str(r[0])] = r[1:]
+        except Exception:
+            pass
+        return out
 
     def save_game_meta(self, appid, mod, gen, is_sp, is_mp, glist):
         try:

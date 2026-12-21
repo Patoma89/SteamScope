@@ -20,7 +20,7 @@
             <span class="brand-sub">3 NEXT</span>
           </div>
         </div>
-        <button class="icon-btn" id="btn-collapse" title="Colapsar barra lateral">
+        <button class="icon-btn" id="btn-collapse" title="Colapsar barra lateral" aria-label="Colapsar barra lateral">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M15 18l-6-6 6-6"/>
           </svg>
@@ -93,16 +93,16 @@
             <span class="skin-dot"></span>
             <span class="footer-text">Redes</span>
           </button>
-          <button class="icon-btn" id="btn-github-update" title="Buscar actualización en GitHub">
+          <button class="icon-btn" id="btn-github-update" title="Buscar actualización en GitHub" aria-label="Buscar actualización en GitHub">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
           </button>
-          <button class="icon-btn" id="btn-patch-notes" title="Notas de Versión">
+          <button class="icon-btn" id="btn-patch-notes" title="Notas de Versión" aria-label="Notas de Versión">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
           </button>
         </div>
         <div class="footer-status">
           <span class="status-pill"><span class="pulse-dot"></span><span class="footer-text">SQLite WAL · GPU</span></span>
-          <span class="footer-text" id="app-ver-lbl">v3.0.5</span>
+          <span class="footer-text" id="app-ver-lbl">v3.0.6</span>
         </div>
       </div>
     </aside>
@@ -128,20 +128,20 @@
             <span class="fx-refresh-icon" id="hud-fx-refresh-icon">↻</span>
           </div>
 
-          <select class="t-select hud-select" id="hud-currency-select" title="Moneda activa">
+          <select class="t-select hud-select" id="hud-currency-select" title="Moneda activa" aria-label="Moneda activa">
             <option value="USD">💵 USD</option>
             <option value="ARS (Tarjeta)">💳 ARS (Tarjeta)</option>
             <option value="ARS (Cripto)">🪙 ARS (Cripto)</option>
           </select>
 
-          <select class="t-select hud-select" id="hud-skin-select" title="Cambiar Skin en vivo"></select>
+          <select class="t-select hud-select" id="hud-skin-select" title="Cambiar Skin en vivo" aria-label="Cambiar Skin en vivo"></select>
 
           <button class="hud-chip" id="btn-topmost" title="Fijar ventana siempre encima">
             <span>📌</span>
             <span id="topmost-lbl">Fijar</span>
           </button>
 
-          <div class="hud-chip cart-chip" id="hud-cart-chip" title="Resumen del Changuito">
+          <div class="hud-chip cart-chip" id="hud-cart-chip" role="button" tabindex="0" title="Resumen del Changuito" aria-label="Abrir resumen del Changuito">
             <span>🛒</span>
             <span id="hud-cart-lbl">0 · $0.00</span>
           </div>
@@ -333,7 +333,7 @@
   </div>
 
   <!-- MODAL: SPOTLIGHT CTRL+K -->
-  <div class="modal-backdrop" id="modal-spotlight">
+  <div class="modal-backdrop" id="modal-spotlight" role="dialog" aria-modal="true" aria-label="Búsqueda rápida Spotlight">
     <div class="modal-box">
       <div class="spotlight-input-wrap">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.2">
@@ -349,11 +349,11 @@
   </div>
 
   <!-- MODAL: REDES SOCIALES -->
-  <div class="modal-backdrop" id="modal-socials">
+  <div class="modal-backdrop" id="modal-socials" role="dialog" aria-modal="true" aria-label="Redes Oficiales de Patoma89">
     <div class="modal-box" style="width:460px">
       <div class="spotlight-input-wrap" style="justify-content:space-between">
         <strong class="modal-title-txt">REDES OFICIALES — PATOMA89</strong>
-        <button class="icon-btn" id="btn-close-socials">✕</button>
+        <button class="icon-btn" id="btn-close-socials" aria-label="Cerrar ventana de redes">✕</button>
       </div>
       <div class="socials-stack">
         <button class="social-card youtube" data-ext-url="https://www.youtube.com/@Patoma89">
@@ -385,51 +385,51 @@
   </div>
 
   <!-- MODAL: ACTUALIZADOR GITHUB -->
-  <div class="modal-backdrop" id="modal-update">
+  <div class="modal-backdrop" id="modal-update" role="dialog" aria-modal="true" aria-label="Actualización vía GitHub">
     <div class="modal-box" style="width:540px">
       <div class="spotlight-input-wrap" style="justify-content:space-between">
         <strong class="modal-title-txt">ACTUALIZACIÓN VÍA GITHUB</strong>
-        <button class="icon-btn" id="btn-close-update">✕</button>
+        <button class="icon-btn" id="btn-close-update" aria-label="Cerrar ventana de actualización">✕</button>
       </div>
       <div id="update-body" class="modal-body-pad"></div>
     </div>
   </div>
 
   <!-- MODAL: PATCH NOTES -->
-  <div class="modal-backdrop" id="modal-notes">
+  <div class="modal-backdrop" id="modal-notes" role="dialog" aria-modal="true" aria-label="Notas de versión">
     <div class="modal-box">
       <div class="spotlight-input-wrap" style="justify-content:space-between">
         <strong class="modal-title-txt">NOTAS DE VERSIÓN — STEAMSCOPE</strong>
-        <button class="icon-btn" id="btn-close-notes">✕</button>
+        <button class="icon-btn" id="btn-close-notes" aria-label="Cerrar notas de versión">✕</button>
       </div>
       <div class="spotlight-results" id="notes-body" style="padding:14px 16px;gap:10px"></div>
     </div>
   </div>
 
   <!-- MODAL: CHANGUITO & BUDGET TRACKER -->
-  <div class="modal-backdrop" id="modal-cart">
+  <div class="modal-backdrop" id="modal-cart" role="dialog" aria-modal="true" aria-label="Changuito y presupuesto">
     <div class="modal-box" style="width:760px">
       <div class="spotlight-input-wrap" style="justify-content:space-between">
         <strong class="modal-title-txt">🛒 CHANGUITO &amp; BUDGET TRACKER</strong>
-        <button class="icon-btn" id="btn-close-cart">✕</button>
+        <button class="icon-btn" id="btn-close-cart" aria-label="Cerrar changuito">✕</button>
       </div>
       <div id="cart-modal-body" class="modal-body-pad"></div>
     </div>
   </div>
 
   <!-- MODAL: FICHA TÉCNICA PRO -->
-  <div class="modal-backdrop" id="modal-ficha">
+  <div class="modal-backdrop" id="modal-ficha" role="dialog" aria-modal="true" aria-label="Ficha técnica del juego">
     <div class="modal-box modal-ficha-box">
       <div class="spotlight-input-wrap" style="justify-content:space-between">
         <strong class="modal-title-txt" id="ficha-modal-title">🖥️ FICHA TÉCNICA STEAMSCOPE</strong>
-        <button class="icon-btn" id="btn-close-ficha" title="Cerrar (ESC)">✕</button>
+        <button class="icon-btn" id="btn-close-ficha" title="Cerrar (ESC)" aria-label="Cerrar ficha técnica">✕</button>
       </div>
       <div id="ficha-modal-body" class="ficha-scroll-body"></div>
     </div>
   </div>
 
   <!-- MODAL: LIGHTBOX TÁCTICO HD (ZOOM / PAN / F11) -->
-  <div class="modal-backdrop" id="modal-lightbox">
+  <div class="modal-backdrop" id="modal-lightbox" role="dialog" aria-modal="true" aria-label="Visor HD de capturas">
     <div class="lightbox-modal" id="lightbox-modal">
       <div class="lightbox-header">
         <div>
@@ -445,7 +445,7 @@
           <button type="button" class="btn-ghost btn-lb" id="lb-zoom-in">+</button>
           <button type="button" class="btn-ghost btn-lb" id="lb-zoom-reset">Ajustar</button>
           <button type="button" class="btn-ghost btn-lb" id="lb-fullscreen" title="Pantalla Completa (F11)">⛶ F11</button>
-          <button type="button" class="icon-btn" id="btn-close-lightbox" title="Cerrar (ESC)">✕</button>
+          <button type="button" class="icon-btn" id="btn-close-lightbox" title="Cerrar (ESC)" aria-label="Cerrar visor de capturas">✕</button>
         </div>
       </div>
       <div class="lightbox-stage" id="lightbox-stage">
@@ -457,7 +457,7 @@
   <!-- MENÚ CONTEXTUAL DE OFERTA -->
   <div class="ctx-menu" id="deal-context-menu"></div>
 
-  <div class="toast" id="toast"></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="/views_deals.js"></script>
   <script src="/views_ficha.js"></script>

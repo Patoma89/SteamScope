@@ -355,6 +355,12 @@
     dealsState.page = 1;
 
     const status = document.getElementById("deals-status-line");
+    const scanBtn = document.getElementById("btn-deals-scan");
+    const scanOrigText = scanBtn ? scanBtn.textContent : "";
+    if (scanBtn) {
+      scanBtn.disabled = true;
+      scanBtn.textContent = dealsState.params.query ? "⏳ Buscando..." : "⏳ Escaneando...";
+    }
     if (status) {
       status.textContent = dealsState.params.query
         ? `Buscando "${dealsState.params.query}" en Steam (región AR)...`
@@ -389,8 +395,25 @@
       _applyQueryResult(res);
       const cc = await window.pywebview.api.get_command_center_data();
       ui().renderCommandCenter(cc);
+    } catch (err) {
+      const msg = err?.message || "Error inesperado al consultar ofertas.";
+      if (status) status.textContent = msg;
+      ui().showToast(`⚠️ ${msg}`);
+      const area = document.getElementById("deals-results-area");
+      if (area) {
+        area.innerHTML = `
+          <div class="glass-card empty-state" style="display:flex;flex-direction:column;gap:12px;align-items:center">
+            <div>⚠️ ${ui().escapeHtml(msg)}</div>
+            <button type="button" class="btn-primary-accent" id="btn-deals-err-retry">🔄 Reintentar</button>
+          </div>`;
+        document.getElementById("btn-deals-err-retry")?.addEventListener("click", scanOrSearch);
+      }
     } finally {
       dealsState.scanning = false;
+      if (scanBtn) {
+        scanBtn.disabled = false;
+        scanBtn.textContent = scanOrigText || "🔍 Escanear / Buscar";
+      }
     }
   }
 

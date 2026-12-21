@@ -1,4 +1,3 @@
-import html
 import math
 import re
 import time
@@ -7,13 +6,24 @@ import concurrent.futures
 from datetime import datetime
 from io import BytesIO
 import requests
+from urllib3.util.retry import Retry
 from PIL import Image, ImageOps
 
 HEADERS_BROWSER = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
 
 HTTP_SESSION = requests.Session()
 HTTP_SESSION.headers.update(HEADERS_BROWSER)
-_adapter = requests.adapters.HTTPAdapter(pool_connections=25, pool_maxsize=25)
+_retry_cfg = Retry(
+    total=2,
+    backoff_factor=0.4,
+    status_forcelist=[502, 503, 504],
+    allowed_methods=["GET"],
+)
+_adapter = requests.adapters.HTTPAdapter(
+    max_retries=_retry_cfg,
+    pool_connections=25,
+    pool_maxsize=25,
+)
 HTTP_SESSION.mount("https://", _adapter)
 HTTP_SESSION.mount("http://", _adapter)
 

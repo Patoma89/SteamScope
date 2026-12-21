@@ -179,6 +179,23 @@ class TestDatabaseAndConfig(unittest.TestCase):
         batch = self.db.get_cover_urls_batch(["3932890", "3764200", "999999"])
         self.assertEqual(batch, {"3932890": url_tarkov, "3764200": url_req})
 
+    def test_game_meta_batch_and_pragmas(self):
+        self.assertEqual(self.db.get_game_meta_batch([]), {})
+        self.db.save_game_meta("10", "Single-Player", "Action", 1, 0, "Action, FPS")
+        self.db.save_game_meta("20", "Cooperativo Online", "RPG", 1, 1, "RPG, Online Co-op")
+        self.db.save_game_meta("30", "Single-Player", "General", 1, 0, "General")
+
+        batch = self.db.get_game_meta_batch(["10", "20", "30", "999", "10"])
+        self.assertEqual(set(batch.keys()), {"10", "20"})
+        self.assertEqual(batch["10"][0], "Single-Player")
+        self.assertEqual(batch["20"][4], "RPG, Online Co-op")
+
+        with self.db.session() as conn:
+            fk = conn.execute("PRAGMA foreign_keys").fetchone()[0]
+            jm = conn.execute("PRAGMA journal_mode").fetchone()[0]
+        self.assertEqual(fk, 1)
+        self.assertEqual(str(jm).lower(), "wal")
+
 
 if __name__ == "__main__":
     unittest.main()

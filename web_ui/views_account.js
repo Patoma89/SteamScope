@@ -54,34 +54,38 @@
       _loadWatchlist();
     });
 
-    document.getElementById("btn-wl-sync")?.addEventListener("click", async () => {
+    document.getElementById("btn-wl-sync")?.addEventListener("click", async (e) => {
       const sid = document.getElementById("wl-steamid-input")?.value.trim();
-      ui().showToast("⏳ Importando Wishlist de Steam...");
-      const res = await window.pywebview.api.sync_steam_wishlist(sid || null);
-      if (!res?.ok) {
-        ui().showToast(`⚠️ ${res?.error || "No se pudo importar"}`);
-        return;
-      }
-      ui().renderCommandCenter(res.command_center);
-      ui().showToast(`✅ Wishlist sincronizada (${res.imported_count} juegos)`);
-      await _loadWatchlist();
+      await ui().withBusyButton(e.currentTarget, "⏳ Importando...", async () => {
+        ui().showToast("⏳ Importando Wishlist de Steam...");
+        const res = await window.pywebview.api.sync_steam_wishlist(sid || null);
+        if (!res?.ok) {
+          ui().showToast(`⚠️ ${res?.error || "No se pudo importar"}`);
+          return;
+        }
+        ui().renderCommandCenter(res.command_center);
+        ui().showToast(`✅ Wishlist sincronizada (${res.imported_count} juegos)`);
+        await _loadWatchlist();
+      });
     });
 
-    document.getElementById("btn-wl-drops")?.addEventListener("click", async () => {
-      ui().showToast("🔍 Comprobando precios en Argentina...");
-      const res = await window.pywebview.api.check_watchlist_drops();
-      if (!res?.ok) {
-        ui().showToast(`⚠️ ${res?.error || "No se pudo comprobar"}`);
-        return;
-      }
-      ui().renderCommandCenter(res.command_center);
-      const dCnt = (res.drops || []).length;
-      const tCnt = (res.target_hits || []).length;
-      const aCnt = (res.atl_hits || []).length;
-      accState.wl.banner = dCnt || tCnt || aCnt
-        ? `🔥 Detectadas ${dCnt} rebaja(s) · 🎯 ${tCnt} meta(s) cumplida(s) · ⭐ ${aCnt} récord(s) ATL`
-        : "✅ Todos los precios revisados. Sin nuevas rebajas por ahora.";
-      await _loadWatchlist();
+    document.getElementById("btn-wl-drops")?.addEventListener("click", async (e) => {
+      await ui().withBusyButton(e.currentTarget, "⏳ Revisando...", async () => {
+        ui().showToast("🔍 Comprobando precios en Argentina...");
+        const res = await window.pywebview.api.check_watchlist_drops();
+        if (!res?.ok) {
+          ui().showToast(`⚠️ ${res?.error || "No se pudo comprobar"}`);
+          return;
+        }
+        ui().renderCommandCenter(res.command_center);
+        const dCnt = (res.drops || []).length;
+        const tCnt = (res.target_hits || []).length;
+        const aCnt = (res.atl_hits || []).length;
+        accState.wl.banner = dCnt || tCnt || aCnt
+          ? `🔥 Detectadas ${dCnt} rebaja(s) · 🎯 ${tCnt} meta(s) cumplida(s) · ⭐ ${aCnt} récord(s) ATL`
+          : "✅ Todos los precios revisados. Sin nuevas rebajas por ahora.";
+        await _loadWatchlist();
+      });
     });
 
     await _loadWatchlist();
@@ -423,16 +427,18 @@
       _loadLibrary();
     });
 
-    document.getElementById("btn-lib-sync")?.addEventListener("click", async () => {
-      ui().showToast("⏳ Descargando biblioteca de Steam...");
-      const r = await window.pywebview.api.sync_steam_library();
-      if (!r?.ok) {
-        ui().showToast(`⚠️ ${r?.error || "Error al sincronizar"}`);
-        return;
-      }
-      ui().renderCommandCenter(r.command_center);
-      ui().showToast(`✅ Biblioteca sincronizada: ${r.count} juegos`);
-      await _loadLibrary();
+    document.getElementById("btn-lib-sync")?.addEventListener("click", async (e) => {
+      await ui().withBusyButton(e.currentTarget, "⏳ Sincronizando...", async () => {
+        ui().showToast("⏳ Descargando biblioteca de Steam...");
+        const r = await window.pywebview.api.sync_steam_library();
+        if (!r?.ok) {
+          ui().showToast(`⚠️ ${r?.error || "Error al sincronizar"}`);
+          return;
+        }
+        ui().renderCommandCenter(r.command_center);
+        ui().showToast(`✅ Biblioteca sincronizada: ${r.count} juegos`);
+        await _loadLibrary();
+      });
     });
 
     const _runValuate = async (forceRefresh) => {
@@ -486,23 +492,25 @@
       if (window.FichaView) window.FichaView.openFicha(r.game.appid, r.game);
     });
 
-    document.getElementById("btn-lib-coop")?.addEventListener("click", async () => {
+    document.getElementById("btn-lib-coop")?.addEventListener("click", async (e) => {
       const fid = document.getElementById("lib-friend-input")?.value.trim();
       if (!fid) {
         ui().showToast("⚠️ Ingresá el Steam ID de tu amigo");
         return;
       }
-      ui().showToast("🤝 Cruzando bibliotecas...");
-      const r = await window.pywebview.api.cross_friend_library(fid);
-      if (!r?.ok) {
-        ui().showToast(`⚠️ ${r?.error || "No se pudo cruzar"}`);
-        return;
-      }
-      accState.lib.filter_mode = "coop";
-      accState.lib.page = 1;
-      document.querySelectorAll("#lib-filter-seg .seg-btn").forEach(b => b.classList.toggle("active", b.dataset.lfilter === "coop"));
-      ui().showToast(`🤝 ¡${r.common_count} juegos en común encontrados!`);
-      await _loadLibrary();
+      await ui().withBusyButton(e.currentTarget, "⏳ Cruzando...", async () => {
+        ui().showToast("🤝 Cruzando bibliotecas...");
+        const r = await window.pywebview.api.cross_friend_library(fid);
+        if (!r?.ok) {
+          ui().showToast(`⚠️ ${r?.error || "No se pudo cruzar"}`);
+          return;
+        }
+        accState.lib.filter_mode = "coop";
+        accState.lib.page = 1;
+        document.querySelectorAll("#lib-filter-seg .seg-btn").forEach(b => b.classList.toggle("active", b.dataset.lfilter === "coop"));
+        ui().showToast(`🤝 ¡${r.common_count} juegos en común encontrados!`);
+        await _loadLibrary();
+      });
     });
 
     document.getElementById("btn-lib-prev")?.addEventListener("click", () => {
@@ -662,11 +670,29 @@
   async function _runCardsAnalysis(forceRefresh) {
     const sid = document.getElementById("cards-steamid-input")?.value.trim() || null;
     const area = document.getElementById("cards-results-area");
+    const btnA = document.getElementById("btn-cards-analyze");
+    const btnR = document.getElementById("btn-cards-refresh");
+    if (btnA) btnA.disabled = true;
+    if (btnR) btnR.disabled = true;
     if (area) area.innerHTML = `<div class="skeleton-list"><div class="skeleton-card"></div><div class="skeleton-card"></div></div>`;
 
-    const res = await window.pywebview.api.analyze_trading_cards(sid, forceRefresh);
-    accState.cards.result = res;
-    _renderCardsResult(res);
+    try {
+      const res = await window.pywebview.api.analyze_trading_cards(sid, forceRefresh);
+      accState.cards.result = res;
+      _renderCardsResult(res);
+    } catch (err) {
+      if (area) {
+        area.innerHTML = `
+          <div class="glass-card empty-state" style="display:flex;flex-direction:column;gap:12px;align-items:center">
+            <div>⚠️ ${ui().escapeHtml(err?.message || "No se pudo analizar el inventario.")}</div>
+            <button type="button" class="btn-primary-accent" id="btn-cards-retry">🔄 Reintentar</button>
+          </div>`;
+        document.getElementById("btn-cards-retry")?.addEventListener("click", () => _runCardsAnalysis(forceRefresh));
+      }
+    } finally {
+      if (btnA) btnA.disabled = false;
+      if (btnR) btnR.disabled = false;
+    }
   }
 
   function _renderCardsResult(res) {

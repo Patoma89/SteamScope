@@ -52,19 +52,35 @@
   }
 
   async function _loadRadar(forceRefresh) {
-    const res = await window.pywebview.api.get_free_games_radar(forceRefresh);
-    toolsState.lastRadarData = res;
-    const esc = ui().escapeHtml;
-    const gogBar = document.getElementById("radar-gog-bar");
-    if (gogBar && res?.gog_links) {
-      gogBar.innerHTML = res.gog_links.map(g => `
-        <button type="button" class="btn-ghost btn-gog-link" data-url="${esc(g.url)}">${esc(g.label)} ↗</button>
-      `).join("");
-      gogBar.querySelectorAll(".btn-gog-link").forEach(btn => {
-        btn.addEventListener("click", () => window.pywebview.api.open_external_url(btn.dataset.url));
-      });
+    const btnRef = document.getElementById("btn-radar-refresh");
+    const area = document.getElementById("radar-content-area");
+    if (btnRef) btnRef.disabled = true;
+    try {
+      const res = await window.pywebview.api.get_free_games_radar(forceRefresh);
+      toolsState.lastRadarData = res;
+      const esc = ui().escapeHtml;
+      const gogBar = document.getElementById("radar-gog-bar");
+      if (gogBar && res?.gog_links) {
+        gogBar.innerHTML = res.gog_links.map(g => `
+          <button type="button" class="btn-ghost btn-gog-link" data-url="${esc(g.url)}">${esc(g.label)} ↗</button>
+        `).join("");
+        gogBar.querySelectorAll(".btn-gog-link").forEach(btn => {
+          btn.addEventListener("click", () => window.pywebview.api.open_external_url(btn.dataset.url));
+        });
+      }
+      _renderRadarCards(res);
+    } catch (err) {
+      if (area) {
+        area.innerHTML = `
+          <div class="glass-card empty-state" style="display:flex;flex-direction:column;gap:12px;align-items:center">
+            <div>⚠️ No se pudo actualizar el Radar (${ui().escapeHtml(err?.message || "sin conexión")}).</div>
+            <button type="button" class="btn-primary-accent" id="btn-radar-retry">🔄 Reintentar</button>
+          </div>`;
+        document.getElementById("btn-radar-retry")?.addEventListener("click", () => _loadRadar(true));
+      }
+    } finally {
+      if (btnRef) btnRef.disabled = false;
     }
-    _renderRadarCards(res);
   }
 
   function _renderRadarCards(res) {

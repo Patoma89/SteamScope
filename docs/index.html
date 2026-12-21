@@ -26,7 +26,7 @@
       <a href="#top" class="brand">
         <img src="assets/favicon.ico" alt="SteamScope Logo" class="brand-icon" />
         <span class="brand-name">SteamScope</span>
-        <span class="version-pill">v3.0.5 NEXT</span>
+        <span class="version-pill">v3.0.6 NEXT</span>
       </a>
 
       <nav class="nav-links" aria-label="Navegación principal">
@@ -330,6 +330,19 @@
 
         <div class="changelog-list">
           <details class="changelog-item" open>
+            <summary>
+              <span class="cl-ver">v3.0.6 NEXT</span>
+              <span class="cl-title">Auditoría Integral: Rendimiento SQLite/Red, Accesibilidad &amp; Estados UI</span>
+              <span class="cl-date">Diciembre 2026</span>
+            </summary>
+            <ul>
+              <li>⚡ Optimización SQLite y red: <code>foreign_keys=ON</code>, caché de 8 MB, consultas batch sin N+1 en ofertas, persistencia atómica con <code>fsync</code> y reintentos automáticos ante HTTP <code>502/503/504</code>.</li>
+              <li>♿ Accesibilidad y tipografía: selección de texto restaurada, <code>:focus-visible</code>, <code>tabular-nums</code>, <code>prefers-reduced-motion</code> y atributos ARIA completos en HUD y modales.</li>
+              <li>🛡️ Estados de carga y error con botón de reintento en Ofertas, Ficha Técnica, Versus, Cromos, Radar, Changuito y modales.</li>
+            </ul>
+          </details>
+
+          <details class="changelog-item">
             <summary>
               <span class="cl-ver">v3.0.5 NEXT</span>
               <span class="cl-title">Parseo F2P Exacto &amp; Lotes 4x Más Rápidos en Biblioteca</span>

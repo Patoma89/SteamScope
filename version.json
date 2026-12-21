@@ -1,9 +1,10 @@
 {
-  "version": "v3.0.5",
-  "url": "https://github.com/Patoma89/SteamScope/releases/download/v3.0.5/SteamScope_v3.0.5_Setup.exe",
-  "sha256": "3ecd9922b2b3eca6b8d82e0c91555c797b1be06e659f7a1fae939a1d7b887031",
+  "version": "v3.0.6",
+  "url": "https://github.com/Patoma89/SteamScope/releases/download/v3.0.6/SteamScope_v3.0.6_Setup.exe",
+  "sha256": "e6152000046a02e73e989ee9adc5a38ff9ac1ee7673914a285a4ff1a1ddc0ca5",
   "notas": [
-    "🆓 Corrección en valuación de biblioteca: los juegos F2P/gratis (data=[]) ya se registran en $0.00 sin aparecer falsamente como omitidos por límite de Steam.",
-    "⚡ Lotes de precios optimizados a 200 AppIDs por petición (4x menos llamadas a Steam y respaldo por sub-lotes ante HTTP 500/414)."
+    "⚡ Optimización de rendimiento SQLite y red: PRAGMA foreign_keys/cache_size, consultas batch sin patrón N+1 en ofertas, guardado atómico con fsync y reintentos HTTP automáticos ante 502/503/504.",
+    "♿ Accesibilidad y tipografía pulidas: selección de texto restaurada, anillos focus-visible, números tabulares (tabular-nums), espaciado en em, soporte prefers-reduced-motion y atributos ARIA en HUD y modales.",
+    "🛡️ Estados de carga y recuperación: botones con bloqueo visual durante operaciones asíncronas y pantallas de error con reintento en Ofertas, Ficha Técnica, Versus, Cromos, Radar y Changuito."
   ]
 }

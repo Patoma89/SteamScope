@@ -7,7 +7,7 @@ import threading
 import winsound
 
 # ================= CONSTANTES Y CONFIGURACIÓN =================
-APP_VERSION = "3.0.5"
+APP_VERSION = "3.0.6"
 APP_NAME = "SteamScope"
 
 UPDATE_JSON_URL = "https://raw.githubusercontent.com/Patoma89/SteamScope/main/version.json"
@@ -15,6 +15,15 @@ GITHUB_API_RELEASES = "https://api.github.com/repos/Patoma89/SteamScope/releases
 FALLBACK_RELEASES_WEB = "https://github.com/Patoma89/SteamScope/releases"
 
 PATCH_NOTES = [
+    {
+        "version": "v3.0.6",
+        "fecha": "Diciembre 2026",
+        "cambios": [
+            "⚡ Optimización de rendimiento SQLite y red: PRAGMA foreign_keys/cache_size, consultas batch sin patrón N+1 en ofertas, guardado atómico con fsync y reintentos HTTP automáticos ante 502/503/504.",
+            "♿ Accesibilidad y tipografía pulidas: selección de texto restaurada, anillos focus-visible, números tabulares (tabular-nums), espaciado en em, soporte prefers-reduced-motion y atributos ARIA en HUD y modales.",
+            "🛡️ Estados de carga y recuperación: botones con bloqueo visual durante operaciones asíncronas y pantallas de error con reintento en Ofertas, Ficha Técnica, Versus, Cromos, Radar y Changuito."
+        ]
+    },
     {
         "version": "v3.0.5",
         "fecha": "Diciembre 2026",
@@ -823,6 +832,8 @@ class ConfigManager:
                 snapshot = dict(self.datos)
                 with open(tmp_path, 'w', encoding='utf-8') as f:
                     json.dump(snapshot, f, indent=4)
+                    f.flush()
+                    os.fsync(f.fileno())
                 os.replace(tmp_path, self.config_path)
             except Exception:
                 try:

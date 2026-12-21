@@ -43,6 +43,14 @@ html[data-mode="Light"] {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+}
+
+::selection {
+  background: rgba(var(--accent-rgb), 0.3);
+  color: var(--text);
+}
+
+.sidebar, .top-hud, button, .nav-item, .seg-btn, .kpi-filter-pill, .lightbox-stage {
   user-select: none;
 }
 
@@ -153,7 +161,7 @@ body::before {
   font-family: var(--font-display);
   font-size: 16px;
   font-weight: 800;
-  letter-spacing: 1.4px;
+  letter-spacing: 0.08em;
   color: var(--accent);
   line-height: 1;
 }
@@ -161,7 +169,7 @@ body::before {
 .brand-sub {
   font-size: 9.5px;
   font-weight: 700;
-  letter-spacing: 1.4px;
+  letter-spacing: 0.14em;
   color: var(--subtext);
   margin-top: 4px;
   white-space: nowrap;
@@ -216,7 +224,7 @@ body::before {
 .nav-section-label {
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 1.2px;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--subtext);
   opacity: 0.7;
@@ -546,7 +554,7 @@ body::before {
   font-family: var(--font-display);
   font-size: 26px;
   font-weight: 800;
-  letter-spacing: 0.8px;
+  letter-spacing: 0.03em;
   line-height: 1.1;
   color: var(--text);
 }
@@ -772,7 +780,7 @@ body::before {
   font-family: var(--font-display);
   font-size: 13px;
   font-weight: 800;
-  letter-spacing: 0.8px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text);
 }
@@ -932,7 +940,7 @@ body::before {
 .phase-badge {
   font-size: 11px;
   font-weight: 800;
-  letter-spacing: 1px;
+  letter-spacing: 0.09em;
   padding: 4px 12px;
   border-radius: 999px;
   background: rgba(var(--accent-rgb), 0.16);
@@ -992,7 +1000,7 @@ body::before {
 
 .modal-title-txt {
   font-family: var(--font-display);
-  letter-spacing: 1px;
+  letter-spacing: 0.07em;
   font-size: 15px;
   color: var(--accent);
 }
@@ -1862,7 +1870,7 @@ body::before {
   font-family: var(--font-display);
   font-size: 13px;
   font-weight: 800;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.05em;
   color: var(--accent);
   text-transform: uppercase;
 }
@@ -2379,4 +2387,40 @@ body::before {
   flex-direction: column;
   gap: 8px;
   margin-top: 6px;
+}
+
+/* ================= ACCESIBILIDAD & TIPOGRAFÍA NUMÉRICA ================= */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="button"]:focus-visible,
+.deal-card-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.deal-now,
+.deal-old,
+.deal-pct,
+.cc-price-tag,
+.kpi-value,
+.ring-pct,
+.metric-tile strong,
+.cart-stat-box strong,
+.dash-kpi-card strong,
+.kbd-badge,
+#hud-dolar-lbl,
+#hud-cripto-lbl,
+#hud-cart-lbl {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

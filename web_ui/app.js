@@ -408,8 +408,21 @@ function navigateTo(tabId) {
 
 async function openCartModal() {
   openModal("modal-cart");
-  const res = await window.pywebview.api.get_cart();
-  renderCartModal(res);
+  const body = document.getElementById("cart-modal-body");
+  if (body) body.innerHTML = `<div class="empty-state">Cargando changuito...</div>`;
+  try {
+    const res = await window.pywebview.api.get_cart();
+    renderCartModal(res);
+  } catch (err) {
+    if (body) {
+      body.innerHTML = `
+        <div class="empty-state" style="display:flex;flex-direction:column;gap:10px;align-items:center">
+          <div>⚠️ No se pudo cargar el changuito (${escapeHtml(err?.message || "error interno")}).</div>
+          <button type="button" class="btn-primary-accent" id="btn-retry-cart">🔄 Reintentar</button>
+        </div>`;
+      document.getElementById("btn-retry-cart")?.addEventListener("click", openCartModal);
+    }
+  }
 }
 
 function renderCartModal(res) {
@@ -572,7 +585,18 @@ async function openPatchNotes() {
   openModal("modal-notes");
   const body = document.getElementById("notes-body");
   body.innerHTML = `<div class="empty-state">Cargando notas de versión...</div>`;
-  const notes = await window.pywebview.api.get_patch_notes();
+  let notes;
+  try {
+    notes = await window.pywebview.api.get_patch_notes();
+  } catch (err) {
+    body.innerHTML = `
+      <div class="empty-state" style="display:flex;flex-direction:column;gap:10px;align-items:center">
+        <div>⚠️ No se pudieron cargar las notas (${escapeHtml(err?.message || "error interno")}).</div>
+        <button type="button" class="btn-primary-accent" id="btn-retry-notes">🔄 Reintentar</button>
+      </div>`;
+    document.getElementById("btn-retry-notes")?.addEventListener("click", openPatchNotes);
+    return;
+  }
   body.innerHTML = (notes || []).map(n => `
     <div class="glass-card" style="padding:12px 14px;display:flex;flex-direction:column;gap:6px">
       <div style="display:flex;justify-content:space-between;align-items:center">
@@ -590,7 +614,12 @@ async function openUpdateModal() {
   openModal("modal-update");
   const body = document.getElementById("update-body");
   body.innerHTML = `<div class="empty-state">Consultando última versión en GitHub...</div>`;
-  const res = await window.pywebview.api.check_updates();
+  let res;
+  try {
+    res = await window.pywebview.api.check_updates();
+  } catch (err) {
+    res = { ok: false, error: err?.message || "Error al consultar actualizaciones" };
+  }
   if (!res || !res.ok) {
     body.innerHTML = `
       <div>No se pudo verificar actualizaciones (${escapeHtml(res?.error || "sin conexión")}).</div>
@@ -770,7 +799,14 @@ function wireEvents() {
     }
   });
 
-  document.getElementById("hud-cart-chip")?.addEventListener("click", openCartModal);
+  const cartChip = document.getElementById("hud-cart-chip");
+  cartChip?.addEventListener("click", openCartModal);
+  cartChip?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      openCartModal();
+    }
+  });
   document.getElementById("btn-close-cart")?.addEventListener("click", () => closeModal("modal-cart"));
 
   const fxPill = document.getElementById("hud-fx-pill");
@@ -877,10 +913,28 @@ async function copyText(text) {
   }
 }
 
+async function withBusyButton(btnEl, busyText, fn) {
+  if (!btnEl) return fn();
+  if (btnEl.disabled) return undefined;
+  const originalText = btnEl.textContent;
+  btnEl.disabled = true;
+  if (busyText) btnEl.textContent = busyText;
+  try {
+    return await fn();
+  } catch (err) {
+    showToast(`⚠️ ${err?.message || "Ocurrió un error inesperado."}`);
+    return undefined;
+  } finally {
+    btnEl.disabled = false;
+    btnEl.textContent = originalText;
+  }
+}
+
 window.SteamScopeUI = {
   formatPrice,
   escapeHtml,
   copyText,
+  withBusyButton,
   steamCoverUrl,
   handleSteamImgError,
   showToast,
@@ -923,27 +977,31 @@ window.SteamScopeGamepad = {
 
 async function initApp() {
   if (!window.pywebview || !window.pywebview.api) return;
-  const boot = await window.pywebview.api.get_bootstrap();
-  state.bootstrap = boot;
-  state.moneda = boot.moneda || "USD";
+  try {
+    const boot = await window.pywebview.api.get_bootstrap();
+    state.bootstrap = boot;
+    state.moneda = boot.moneda || "USD";
 
-  const verLbl = document.getElementById("app-ver-lbl");
-  if (verLbl) verLbl.textContent = `v${boot.version}`;
+    const verLbl = document.getElementById("app-ver-lbl");
+    if (verLbl) verLbl.textContent = `v${boot.version}`;
 
-  if (boot.sidebar_collapsed) {
-    document.getElementById("app-shell")?.classList.add("collapsed");
+    if (boot.sidebar_collapsed) {
+      document.getElementById("app-shell")?.classList.add("collapsed");
+    }
+
+    const skinSelect = document.getElementById("hud-skin-select");
+    if (skinSelect) {
+      skinSelect.innerHTML = (boot.skins_meta || []).map(s =>
+        `<option value="${escapeHtml(s.id)}">🎨 ${escapeHtml(s.label)}</option>`
+      ).join("");
+    }
+
+    applySkinPalette(boot.skin_id, boot.skins?.[boot.skin_id]);
+    renderCommandCenter(boot.command_center);
+    refreshFxLive(false);
+  } catch (err) {
+    showToast(`⚠️ Error al inicializar datos: ${err?.message || "reintentá en unos segundos"}`);
   }
-
-  const skinSelect = document.getElementById("hud-skin-select");
-  if (skinSelect) {
-    skinSelect.innerHTML = (boot.skins_meta || []).map(s =>
-      `<option value="${escapeHtml(s.id)}">🎨 ${escapeHtml(s.label)}</option>`
-    ).join("");
-  }
-
-  applySkinPalette(boot.skin_id, boot.skins?.[boot.skin_id]);
-  renderCommandCenter(boot.command_center);
-  refreshFxLive(false);
 }
 
 document.addEventListener("DOMContentLoaded", () => {
